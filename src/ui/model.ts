@@ -69,6 +69,13 @@ export function planDeviation(plan: Plan): { date: string; actual: number; plann
   };
 }
 
+/** Success rate as cases out of 100. Rounding never turns "almost" into "always" or "never". */
+export function outOf100({ successes, runs }: { successes: number; runs: number }): number {
+  const rounded = Math.round((successes / runs) * 100);
+  if (successes < runs && rounded === 100) return 99;
+  return successes > 0 && rounded === 0 ? 1 : rounded;
+}
+
 // --- Variant ----------------------------------------------------------------------
 
 export type Overrides = Scenario["overrides"];

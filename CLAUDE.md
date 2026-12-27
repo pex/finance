@@ -25,6 +25,7 @@ Static web app without a backend. The plan is a JSON file described by `src/sche
 - `npm test`, `npm run typecheck`. Run `npm run schema` after schema changes.
 - `src/engine/` imports no packages and does not modify the plan.
 - Calculate in nominal euros. Only `src/engine/index.ts` converts to today's euros.
+- Random numbers only through `normals()` in `src/engine/returns/random.ts`, never `Math.random`.
 - Statutory values and their sources are in `src/engine/tax/values.ts`. Review and extend them every year.
 - UI in `src/ui/`: insert text only through `h()`, never as HTML. Load nothing at runtime, the CSP in the build forbids it.
 - Add new simplifications to the README and `src/ui/labels.ts`.

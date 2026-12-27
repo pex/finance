@@ -4,6 +4,7 @@ import { chart } from "../chart.ts";
 import { h } from "../dom.ts";
 import { euro, pct, thousands } from "../format.ts";
 import * as M from "../model.ts";
+import { baseSimulation, simulateInWorker, type Job } from "../simulation.ts";
 
 interface Slider {
   key: string;
@@ -81,6 +82,7 @@ export function scenariosView({ plan, who, replacePlan }: Context): Node[] {
   const comparison = h("section", { class: "card compare", "aria-label": "Vergleich", "aria-live": "off" });
   const earliestCells = new Map<string, HTMLElement>();
   let pending: ReturnType<typeof setTimeout> | undefined;
+  let job: Job | undefined;
   let frame = 0;
 
   function update(): void {
@@ -109,6 +111,8 @@ export function scenariosView({ plan, who, replacePlan }: Context): Node[] {
     const line = (name: string, a: string, b: string | HTMLElement) => h("tr", {}, h("th", { scope: "row" }, name), h("td", {}, a), h("td", {}, b));
     const money = (n: number | null, f = euro) => (n === null ? "–" : f(n));
     const body: HTMLElement[] = [];
+    const baseSafety = h("span", {}, "…");
+    const safety = h("span", {}, "…");
     earliestCells.clear();
     if (child) body.push(line("Depot mit 18", thousands(M.childAt18(plan, who)?.value ?? 0), thousands(M.childAt18(variant, who)?.value ?? 0)));
     else {
@@ -122,6 +126,7 @@ export function scenariosView({ plan, who, replacePlan }: Context): Node[] {
         earliestCells.set(a.id, cell);
         body.push(line(`Rente ${a.name} frühestens`, baseEarliest(a.id), cell));
       }
+      body.push(h("tr", {}, h("th", { scope: "row" }, "Reicht in der Simulation"), h("td", {}, baseSafety), h("td", {}, safety)));
     }
     comparison.replaceChildren(
       h("h2", {}, headline),
@@ -131,7 +136,16 @@ export function scenariosView({ plan, who, replacePlan }: Context): Node[] {
     );
     // The search runs the plan many times, so wait until the slider rests.
     clearTimeout(pending);
+    job?.cancel();
+    job = undefined;
+    const showSafety = (cell: HTMLElement, result: Promise<{ successes: number; runs: number }>) =>
+      result.then((s) => (cell.textContent = `${M.outOf100(s)} von 100`)).catch(() => (cell.textContent = "–"));
+    if (!child) void showSafety(baseSafety, baseSimulation(plan, who));
     pending = setTimeout(() => {
+      if (!child && comparison.isConnected) {
+        if (!same) job = simulateInWorker(variant, view);
+        void showSafety(safety, job?.result ?? baseSimulation(plan, who));
+      }
       for (const [id, cell] of earliestCells) cell.textContent = M.earliestText(variant, M.adultsOf(variant).find((p) => p.id === id)!);
     }, 250);
   }
@@ -180,6 +194,6 @@ export function scenariosView({ plan, who, replacePlan }: Context): Node[] {
           h("button", { class: "button primary", onclick: save }, "Szenario speichern"),
           h("button", { class: "button", onclick: () => { active = []; adjusted.clear(); update(); } }, "Zurücksetzen")),
         message)),
-    h("p", { class: "muted small" }, "Schwankende Renditen und der Test mit historischen Jahren kommen in der nächsten Ausbaustufe dazu."),
+    h("p", { class: "muted small" }, `Die Simulation rechnet ${(plan.simulation?.runs ?? 1000).toLocaleString("de-DE")} Verläufe mit schwankenden Renditen und schwankender Inflation. Basisplan und Variante erleben dieselben Verläufe.`),
   ];
 }

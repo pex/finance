@@ -4,6 +4,9 @@ import { h } from "../dom.ts";
 import { day, euro, month, pct } from "../format.ts";
 import { assumptionLabel, CATEGORY_LABELS, SIMPLIFICATIONS } from "../labels.ts";
 import * as M from "../model.ts";
+import { DEFAULT_SIMULATION } from "../../engine/montecarlo.ts";
+import { DEFAULT_VOLATILITY } from "../../engine/returns/random.ts";
+import { VOLATILITY_ASSUMPTIONS } from "../../schema.ts";
 
 interface Line {
   name: string;
@@ -23,6 +26,7 @@ export function assumptionsView({ plan, who }: Context): Node[] {
   const fallback = plan.household.defaultSplit;
 
   const assumptions = plan.assumptions.map((a) => ({
+    id: a.id,
     stale: M.isStale(a.asOf),
     line: {
       name: assumptionLabel(a.id),
@@ -31,6 +35,17 @@ export function assumptionsView({ plan, who }: Context): Node[] {
     },
   }));
   const stale = assumptions.filter((a) => a.stale).map((a) => a.line);
+
+  const isVolatility = (id: string) => (VOLATILITY_ASSUMPTIONS as readonly string[]).includes(id);
+  const { seed, runs } = plan.simulation ?? DEFAULT_SIMULATION;
+  const volatility: Line[] = [
+    ...VOLATILITY_ASSUMPTIONS.flatMap((id): Line[] => {
+      const own = assumptions.find((a) => a.id === id);
+      if (own) return own.stale ? [] : [own.line];
+      return [{ name: assumptionLabel(id), detail: "Vorgabe der App, eigener Wert in der Plandatei möglich", value: pct(DEFAULT_VOLATILITY[id]) }];
+    }),
+    { name: "Verläufe", detail: `Startwert ${seed}, gleicher Startwert ergibt gleiche Verläufe`, value: runs.toLocaleString("de-DE") },
+  ];
 
   const persons = plan.persons
     .filter((p) => who === "all" || p.id === who)
@@ -83,7 +98,8 @@ export function assumptionsView({ plan, who }: Context): Node[] {
     ...(stale.length ? [h("section", { class: "card yellow" }, h("h2", { class: "strong" }, "Bitte prüfen, älter als ein Jahr"), list(stale))] : []),
     h("div", { class: "groups" },
       ...[
-        group("Rendite und Preise", assumptions.filter((a) => !a.stale).map((a) => a.line)),
+        group("Rendite und Preise", assumptions.filter((a) => !a.stale && !isVolatility(a.id)).map((a) => a.line)),
+        group("Übliche Schwankung im Jahr, nur für die Simulation", volatility),
         group("Personen", persons),
         group("Vermögen und Schulden", positions),
         group("Einnahmen und Ausgaben im Monat", cashflows),

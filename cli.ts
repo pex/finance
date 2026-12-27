@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { z } from "zod";
 import { applyScenarios } from "./src/scenario.ts";
 import { earliestRetirementAge, HOUSEHOLD, metrics, monthlyNet, type View } from "./src/engine/index.ts";
+import { runSimulation } from "./src/engine/montecarlo.ts";
 import { formatPlan, planJsonSchema, planSchema, type Plan } from "./src/schema.ts";
 
 const USAGE = `Usage:
@@ -74,6 +75,8 @@ function keyFigures(plan: Plan): [string, string][] {
     ];
   });
   for (const p of adults) rows.push([`${p.name}: earliest retirement age`, `${earliestRetirementAge(plan, p.id) ?? "over 75"}`]);
+  const { successes, runs } = runSimulation(plan);
+  rows.push(["Household: money lasts in simulations", `${((successes / runs) * 100).toFixed(1)} %`]);
   return rows;
 }
 

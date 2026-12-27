@@ -1,8 +1,10 @@
 import type { Context } from "../main.ts";
 import { ageAtYearEnd } from "../../engine/time.ts";
+import type { Simulation } from "../../engine/montecarlo.ts";
 import { chart } from "../chart.ts";
 import { h, svg } from "../dom.ts";
 import { day, euro, pct, thousands } from "../format.ts";
+import { baseSimulation } from "../simulation.ts";
 import * as M from "../model.ts";
 
 const BAND = 0.015;
@@ -87,7 +89,7 @@ export function overviewView({ plan, who }: Context): Node[] {
   const curve = chart({
     label: `${child ? "Depot" : "Verfügbares Vermögen"} von ${thousands(value(rows[0]!))} Ende ${first} bis ${thousands(value(rows.at(-1)!))} Ende ${last}`,
     line: rows.map((r) => ({ year: r.year, value: value(r) })),
-    band: rows.map((r, i) => ({ year: r.year, low: value(low[i]!), high: value(high[i]!) })),
+    bands: [{ fill: "#A9CDEE", points: rows.map((r, i) => ({ year: r.year, low: value(low[i]!), high: value(high[i]!) })) }],
     height: 310,
   });
   const amount = h("div", { class: "amount" });
@@ -193,6 +195,43 @@ export function overviewView({ plan, who }: Context): Node[] {
     ];
   }
 
+  // --- Simulation ----------------------------------------------------------------
+  const safety = h("section", { class: "card safety", "aria-live": "polite" }, h("h2", { class: "strong" }, child ? "Wie sehr kann das schwanken?" : "Wie sicher ist der Plan?"), h("p", { class: "muted" }, "Rechnet zufällige Verläufe durch …"));
+  baseSimulation(plan, who)
+    .then((s) => safety.replaceChildren(...simulationCard(s)))
+    .catch(() => safety.lastElementChild!.replaceWith(h("p", {}, "Die Simulation ließ sich nicht berechnen.")));
+
+  function simulationCard(s: Simulation): Node[] {
+    const years = s.years.filter((y) => y.year <= horizon);
+    const count = s.runs.toLocaleString("de-DE");
+    const grown = child ? years.find((y) => y.year === M.childAt18(plan, who)?.year) : undefined;
+    const title = child
+      ? grown ? `Mit 18 sind es in 80 von 100 Fällen ${thousands(grown[10])} bis ${thousands(grown[90])}.` : "So kann sich das Depot entwickeln."
+      : `In ${M.outOf100(s)} von 100 Fällen reicht das Geld.`;
+    const low = s.lowLastsUntil;
+    const detail = child ? "" : low === null
+      ? "Selbst in den schlechtesten 10 von 100 Fällen wird es nicht knapp. "
+      : low < first ? `In den schlechtesten 10 von 100 Fällen fehlt schon ${first} Geld. ` : `In den schlechtesten 10 von 100 Fällen reicht es höchstens bis ${low}. `;
+    const fan = chart({
+      label: `${title} In der Mitte der Fälle sind es Ende ${last} ${thousands(years.at(-1)![50])}, in den unteren 10 von 100 höchstens ${thousands(years.at(-1)![10])}.`,
+      line: years.map((y) => ({ year: y.year, value: y[50] })),
+      bands: [
+        { fill: "#D3E6F9", points: years.map((y) => ({ year: y.year, low: y[10], high: y[90] })) },
+        { fill: "#A9CDEE", points: years.map((y) => ({ year: y.year, low: y[25], high: y[75] })) },
+      ],
+      height: 280,
+    });
+    return [
+      h("h2", { class: "strong" }, title),
+      h("p", { class: "soft" }, `${detail}${count} zufällige Verläufe, in denen Renditen und Inflation von Jahr zu Jahr schwanken.`),
+      fan.element,
+      h("div", { class: "legend" },
+        h("span", {}, h("i", { class: "line" }), "Mittlerer Verlauf"),
+        h("span", {}, h("i", { class: "band" }), "50 von 100 Fällen"),
+        h("span", {}, h("i", { class: "band wide" }), "80 von 100 Fällen")),
+    ];
+  }
+
   // --- Plan status ---------------------------------------------------------------
   const deviation = who === "all" ? M.planDeviation(plan) : null;
   const stale = plan.assumptions.filter((a) => M.isStale(a.asOf)).length;
@@ -243,6 +282,7 @@ export function overviewView({ plan, who }: Context): Node[] {
           h("span", {}, h("i", { class: "band" }), `${pct(equity - BAND)} bis ${pct(equity + BAND)}`))),
     ),
     cards,
+    safety,
     ...(inheritance
       ? [h("p", { class: "note blue" }, `${inheritance.year} fallen rechnerisch ${thousands(inheritance.inheritanceTax)} Erbschaftsteuer an, daher der Knick in der Kurve. Ohne Ehe liegt der Freibetrag zwischen Partnern bei 20.000 €, mit Ehe bei 500.000 €.`)]
       : []),

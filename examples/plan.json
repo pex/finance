@@ -147,8 +147,56 @@
       "asOf": "2026-12-01",
       "source": "Eigene Annahme",
       "note": "Prozentpunkte je Jahr auf den Zusatzbeitrag"
+    },
+    {
+      "id": "volatility-equity",
+      "value": 0.17,
+      "basis": "nominal",
+      "asOf": "2026-12-27",
+      "source": "Eigene Annahme, grob nach langjährigen Schwankungen",
+      "note": "Übliche Abweichung im Jahr, breit gestreute Aktien"
+    },
+    {
+      "id": "volatility-bonds",
+      "value": 0.06,
+      "basis": "nominal",
+      "asOf": "2026-12-27",
+      "source": "Eigene Annahme, grob nach langjährigen Schwankungen"
+    },
+    {
+      "id": "volatility-cash",
+      "value": 0.01,
+      "basis": "nominal",
+      "asOf": "2026-12-27",
+      "source": "Eigene Annahme, grob nach langjährigen Schwankungen"
+    },
+    {
+      "id": "volatility-property",
+      "value": 0.1,
+      "basis": "nominal",
+      "asOf": "2026-12-27",
+      "source": "Eigene Annahme"
+    },
+    {
+      "id": "volatility-business",
+      "value": 0.25,
+      "basis": "nominal",
+      "asOf": "2026-12-27",
+      "source": "Eigene Annahme"
+    },
+    {
+      "id": "volatility-inflation",
+      "value": 0.012,
+      "basis": "nominal",
+      "asOf": "2026-12-27",
+      "source": "Weltbank über FRED, Deutschland 1960 bis 2025",
+      "note": "Überraschung je Jahr, wirkt in den Folgejahren nach"
     }
   ],
+  "simulation": {
+    "seed": 1,
+    "runs": 1000
+  },
   "positions": [
     {
       "kind": "depot",

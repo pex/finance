@@ -42,6 +42,17 @@ export const REQUIRED_ASSUMPTIONS = [
 ] as const;
 export type AssumptionId = (typeof REQUIRED_ASSUMPTIONS)[number];
 
+/** Optional assumptions for simulations, standard deviations per year. Defaults are in src/engine/returns/random.ts. */
+export const VOLATILITY_ASSUMPTIONS = [
+  "volatility-equity",
+  "volatility-bonds",
+  "volatility-cash",
+  "volatility-property",
+  "volatility-business",
+  "volatility-inflation",
+] as const;
+export type VolatilityId = (typeof VOLATILITY_ASSUMPTIONS)[number];
+
 const basis = z.enum(["real", "nominal"]).describe("real = on top of inflation");
 const growth = z.strictObject({ value: rate, basis });
 
@@ -312,12 +323,20 @@ const household = z.strictObject({
     .describe("Share of the deceased's expenses that the survivor keeps paying"),
 });
 
+const simulation = z
+  .strictObject({
+    seed: z.int().min(0).max(2 ** 31 - 1).default(1).describe("Same seed, same random paths"),
+    runs: z.int().min(100).max(10_000).default(1000),
+  })
+  .describe("Random returns, defaults apply if missing");
+
 const planShape = z.strictObject({
   $schema: z.string().optional(),
   version: z.literal(1),
   household,
   persons: z.array(person).min(1),
   assumptions: z.array(assumption),
+  simulation: simulation.optional(),
   positions: z.array(position),
   cashflows: z.array(cashflow),
   events: z.array(event),
@@ -345,6 +364,10 @@ export const planSchema = planShape.superRefine((plan, ctx) => {
   }
   for (const required of REQUIRED_ASSUMPTIONS)
     if (!plan.assumptions.some((a) => a.id === required)) issue(["assumptions"], `Annahme "${required}" fehlt`);
+  plan.assumptions.forEach((a, i) => {
+    if ((VOLATILITY_ASSUMPTIONS as readonly string[]).includes(a.id) && (a.value < 0 || a.value > 1))
+      issue(["assumptions", i, "value"], "Eine Schwankung liegt zwischen 0 und 1");
+  });
 
   type Shares = z.infer<typeof shares>;
   const checkShares = (list: Shares | undefined, path: (string | number)[], allowed: Set<string>) => {

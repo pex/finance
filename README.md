@@ -2,7 +2,7 @@
 
 Projects the finances, assets and pensions of a household with one or two adults and children, based on German tax
 and social security rules. A static web app without a backend: the plan is a local JSON file and never leaves the device.
-It calculates with fixed assumptions. Simulations and withdrawal strategies are still to come.
+It calculates with fixed assumptions and simulates fluctuating returns. Withdrawal strategies are still to come.
 
 **All example data is made up. This is not financial or tax advice.**
 
@@ -32,7 +32,17 @@ Every push to `main` is checked and then deployed to GitHub Pages (`.github/work
 - In the household view, one person steps in when the other runs out of money (`household.mutualSupport`), and the
   survivor inherits. Neither happens in the view of a single person.
 
+## Simulation
+- 1,000 random paths of returns and inflation, in a web worker. The result is how often the money lasts, plus percentiles
+  per year. `simulation.seed` and `simulation.runs` in the plan change the draws, the same seed gives the same result.
+- The assumed return is the median path. Yearly fluctuations are log-normal, their size comes from the optional
+  assumptions `volatility-*`. Defaults and correlations are in `src/engine/returns/random.ts`.
+- Inflation surprises carry over to the following years, as in German data since 1960.
+- A plan and its variants face the same random paths, so differences come from the plan and not from chance.
+- No historical returns are included: the usual long-term data set forbids commercial use and requires the same license.
+
 ## Simplifications
+- Simulated stock returns are independent from year to year and extreme crashes are rather too rare. Life spans are fixed.
 - Current tax law, thresholds move with `tax-indexation`. No church tax.
 - No child tax allowance and no deduction of childcare costs, so the tax is rather too high.
 - Capital income is always taxed at the flat rate (Abgeltungsteuer), without Günstigerprüfung (the option to use the

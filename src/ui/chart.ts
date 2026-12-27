@@ -8,7 +8,8 @@ export interface Point {
 interface Options {
   label: string;
   line: Point[];
-  band?: { year: number; low: number; high: number }[];
+  /** Drawn from back to front. */
+  bands?: { fill: string; points: { year: number; low: number; high: number }[] }[];
   variant?: Point[];
   marker?: Point;
   height: number;
@@ -25,7 +26,7 @@ export function chart(options: Options): { element: HTMLElement; update: (marker
   const draw = () => {
     if (width === 0) return;
     const years = options.line.map((p) => p.year);
-    const top = Math.max(1, ...options.line.map((p) => p.value), ...(options.variant ?? []).map((p) => p.value), ...(options.band ?? []).map((b) => b.high));
+    const top = Math.max(1, ...options.line.map((p) => p.value), ...(options.variant ?? []).map((p) => p.value), ...(options.bands ?? []).flatMap((b) => b.points.map((p) => p.high)));
     const plot = Plot.plot({
       width,
       height: options.height,
@@ -38,7 +39,7 @@ export function chart(options: Options): { element: HTMLElement; update: (marker
       y: { domain: [0, top], nice: true, ticks: 5, tickFormat: compact, tickSize: 0, label: null },
       marks: [
         Plot.gridY({ stroke: "#7FA6CC", strokeOpacity: 0.45, ticks: 5 }),
-        options.band && Plot.areaY(options.band, { x: "year", y1: "low", y2: "high", fill: "#A9CDEE" }),
+        ...(options.bands ?? []).map((b) => Plot.areaY(b.points, { x: "year", y1: "low", y2: "high", fill: b.fill })),
         Plot.lineY(options.line, { x: "year", y: "value", stroke: "#1558B0", strokeWidth: 3.5, strokeLinejoin: "round" }),
         options.variant && Plot.lineY(options.variant, { x: "year", y: "value", stroke: "#A63F0C", strokeWidth: 3.5, strokeDasharray: "9 5" }),
         marker && Plot.ruleX([marker], { x: "year", stroke: "#17263A", strokeWidth: 1.5 }),
