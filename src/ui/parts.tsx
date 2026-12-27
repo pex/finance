@@ -25,6 +25,14 @@ export const Chevron = (props: { size: number; strokeWidth: number }) => (
   </svg>
 );
 
+/** A card that shows its title and one figure until it is opened. */
+export const Fold = (props: { title: string; fact?: Element; children: Element }) => (
+  <details class="card fold">
+    <summary><h2 class="strong">{props.title}</h2><span class="muted">{props.fact}</span><Chevron size={20} strokeWidth={2} /></summary>
+    <div class="fold-body">{props.children}</div>
+  </details>
+);
+
 export const Legend = (props: { items: { mark: "line" | "band" | "band wide"; name: string }[] }) => (
   <div class="legend">
     <For each={props.items}>{(x) => <span><i class={x.mark} />{x.name}</span>}</For>
