@@ -4,18 +4,20 @@ import type { Plan } from "../../schema.ts";
 import type { Simulation } from "../../engine/montecarlo.ts";
 import { ageAtYearEnd } from "../../engine/time.ts";
 import { flowSummary, keyFigures, savingsCard, wealthCard, yearSign, yearTitle, type CardData } from "../cards.ts";
-import { Chart } from "../chart.tsx";
+import { Chart, isCut, type Band } from "../chart.tsx";
 import { moneyFlows } from "../flows.ts";
 import { day, euro, pct, thousands } from "../format.ts";
 import type { ViewProps } from "../main.tsx";
 import * as M from "../model.ts";
 import { Fold, Legend, SimulationFailed, Waiting } from "../parts.tsx";
 import { Sankey } from "../sankey.tsx";
-import { baseSimulation } from "../simulation.ts";
+import { baseSimulation, halfOf, mostOf } from "../simulation.ts";
 import { StatusLine } from "../status.tsx";
-import { YearChart } from "../year-chart.tsx";
+import { SpreadSwitch, spreadShown, YearChart } from "../year-chart.tsx";
 
+/** How much lower the return is in the text about lower returns. */
 const BAND = 0.015;
+const HEIGHT = 310;
 
 type Tab = "flows" | "wealth";
 /** Kept while the page is open, also when switching between persons. */
@@ -48,8 +50,6 @@ export function Overview({ plan, who, setWho, picked, setPicked }: ViewProps) {
   const first = rows[0]!.year;
   const last = rows.at(-1)!.year;
   const lowPlan = M.withEquityReturn(plan, -BAND);
-  const low = M.project(lowPlan, view);
-  const high = M.project(M.withEquityReturn(plan, BAND), view);
   const value = (r: M.Row) => M.curveValue(r, child);
   const result = M.metrics(plan, view);
   const equity = plan.assumptions.find((a) => a.id === "return-equity")!.value;
@@ -57,7 +57,14 @@ export function Overview({ plan, who, setWho, picked, setPicked }: ViewProps) {
   const grown = child ? M.childAt18(plan, who) : null;
   /** Raised to run a failed simulation again. */
   const [attempt, setAttempt] = createSignal(0);
-  const simulation = createMemo(() => (attempt(), baseSimulation(plan, who)));
+  /** The curve does not wait for the simulation, its bands appear once this is set. */
+  const [simulated, setSimulated] = createSignal<Simulation | null>(null);
+  const simulation = createMemo(() => {
+    attempt();
+    const result = baseSimulation(plan, who);
+    result.then(setSimulated, () => {});
+    return result;
+  });
 
   // --- The selected year ---------------------------------------------------------------
   const year = createMemo(() => Math.min(last, Math.max(first, picked() ?? M.startYear(plan, who))));
@@ -65,7 +72,15 @@ export function Overview({ plan, who, setWho, picked, setPicked }: ViewProps) {
 
   // --- Curve -----------------------------------------------------------------------------
   const line = rows.map((r) => ({ year: r.year, value: value(r) }));
-  const bands = [{ fill: "#A9CDEE", points: rows.map((r, i) => ({ year: r.year, low: value(low[i]!), high: value(high[i]!) })) }];
+  const spread = createMemo(() => {
+    const s = spreadShown() ? simulated() : null;
+    const visible = (points: Band["points"]) => points.filter((p) => p.year <= last);
+    return s && { half: visible(halfOf(s)), most: visible(mostOf(s)) };
+  });
+  const bands = createMemo((): Band[] => {
+    const s = spread();
+    return s ? [{ fill: "#B3D3F0", points: s.most, cut: true }, { fill: "#86B6E2", points: s.half }] : [];
+  });
   const stock = child ? "Depot" : "Verfügbares Vermögen";
   const events = [...M.timelineEvents(plan, who, last, Math.max(...line.map((p) => p.value))), ...(child ? [] : M.statusEvents(result))];
   const alive = () => persons.map((p) => ({ p, age: ageAtYearEnd(p, year()) })).filter(({ p, age }) => p.role === "child" || age <= p.planningAge);
@@ -117,10 +132,17 @@ export function Overview({ plan, who, setWho, picked, setPicked }: ViewProps) {
           </>
         )}
         <YearChart label={`${stock} von ${thousands(line[0]!.value)} Ende ${first} bis ${thousands(line.at(-1)!.value)} Ende ${last}`}
-          line={line} bands={bands}
-          year={year()} sign={yearSign(plan, who, row())} events={events} onYear={setPicked} height={310} />
+          line={line} bands={bands()}
+          year={year()} sign={yearSign(plan, who, row(), undefined, spread()?.half.find((p) => p.year === year()))} events={events} onYear={setPicked} height={HEIGHT} />
         <div class="hero-foot">
-          <Legend items={[{ mark: "line", name: `Basisplan, Aktien ${pct(equity)}` }, { mark: "band", name: `${pct(equity - BAND)} bis ${pct(equity + BAND)}` }]} />
+          <Legend items={[
+            { mark: "line", name: "Basisplan" },
+            ...(spread() ? [
+              { mark: "band" as const, name: "50 von 100 Simulationen" },
+              { mark: "band wide" as const, name: `80 von 100${isCut({ label: "", line, bands: bands(), height: HEIGHT }) ? ", oben abgeschnitten" : ""}` },
+            ] : []),
+          ]} />
+          <SpreadSwitch />
         </div>
       </section>
 
@@ -188,8 +210,8 @@ function Safety(props: { plan: Plan; who: string; simulation: Simulation; horizo
       <Chart label={`${text().result} In der Mitte der Fälle sind es Ende ${end().year} ${thousands(end()[50])}, in den unteren 10 von 100 höchstens ${thousands(end()[10])}.`}
         line={years().map((y) => ({ year: y.year, value: y[50] }))}
         bands={[
-          { fill: "#D3E6F9", points: years().map((y) => ({ year: y.year, low: y[10], high: y[90] })) },
-          { fill: "#A9CDEE", points: years().map((y) => ({ year: y.year, low: y[25], high: y[75] })) },
+          { fill: "#D3E6F9", points: mostOf({ ...props.simulation, years: years() }) },
+          { fill: "#A9CDEE", points: halfOf({ ...props.simulation, years: years() }) },
         ]}
         height={280} />
       <Legend items={[{ mark: "line", name: "Mittlerer Verlauf" }, { mark: "band", name: "50 von 100 Fällen" }, { mark: "band wide", name: "80 von 100 Fällen" }]} />

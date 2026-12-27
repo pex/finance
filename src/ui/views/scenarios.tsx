@@ -7,10 +7,10 @@ import { RULE_LABELS } from "../labels.ts";
 import type { ViewProps } from "../main.tsx";
 import * as M from "../model.ts";
 import { SimulationFailed, Waiting } from "../parts.tsx";
-import { baseSimulation, simulateInWorker } from "../simulation.ts";
-import { byTopic, effectText } from "../scenarios.ts";
+import { baseSimulation, halfOf, simulateInWorker } from "../simulation.ts";
+import { byTopic, effectText, oddsText } from "../scenarios.ts";
 import { StatusIcon, StatusLegend, StatusTag } from "../status.tsx";
-import { YearChart } from "../year-chart.tsx";
+import { SpreadSwitch, spreadShown, YearChart } from "../year-chart.tsx";
 
 interface Slider {
   key: string;
@@ -127,15 +127,29 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
   const simulation = createMemo(() => {
     const [p, unchanged] = [variant(), same(), attempt()];
     let cancel = () => {};
-    onCleanup(() => cancel());
-    return whenResting(() => {
-      if (unchanged) return baseSimulation(plan, who);
-      const job = simulateInWorker(p, view);
+    let outdated = false;
+    onCleanup(() => {
+      outdated = true;
+      cancel();
+    });
+    return whenResting(async () => {
+      const job = unchanged ? { result: baseSimulation(plan, who), cancel } : simulateInWorker(p, view);
       cancel = job.cancel;
-      return job.result;
+      const result = await job.result;
+      if (!outdated) setSimulated({ of: p, unchanged, simulation: result });
+      return result;
     });
   }, { lazy: true });
   const planSimulation = createMemo(() => (attempt(), baseSimulation(plan, who)), { lazy: true });
+  /** The last finished simulation. After a change its band stays, paler, until the next one is done. */
+  const [simulated, setSimulated] = createSignal<{ of: Plan; unchanged: boolean; simulation: Simulation } | null>(null);
+  const isCurrent = () => simulated()?.of === variant();
+  const half = createMemo(() => { const s = spreadShown() ? simulated() : null; return s && halfOf(s.simulation); });
+  const bands = () => {
+    const points = half();
+    return points ? [{ fill: `${simulated()!.unchanged ? "#A9CDEE" : "#F2BFA3"}${isCurrent() ? "" : "80"}`, points }] : [];
+  };
+  const range = () => (isCurrent() ? half()?.find((p) => p.year === year()) : undefined);
   const earliest = createMemo(() => {
     const p = variant();
     return whenResting(() => new Map(M.adultsOf(p).map((a) => [a.id, M.earliestText(p, a)])));
@@ -232,10 +246,10 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
         </div>
         <div class="stage">
           <section class="card compare" aria-label="Vergleich">
-            <h2 class="result">{headline()}</h2>
-            <p class="effect" role="status">{same() ? "Wähle ein Szenario, um die Wirkung zu sehen." : effectText(who, { plan, metrics: baseMetrics, rows: base }, { plan: variant(), metrics: m(), rows: rows() })}</p>
-            <YearChart label={headline()} line={base.map(value)} variant={same() ? undefined : rows().map(value)} height={230} compact
-              year={year()} sign={yearSign(variant(), who, baseRow(), same() ? undefined : { variant: variantRow() })} events={events()} onYear={setPicked} />
+            <div class="result-line"><h2 class="result">{headline()}</h2><SpreadSwitch /></div>
+            <p class="effect" role="status">{same() ? "Wähle ein Szenario, um die Wirkung zu sehen." : effectText(who, { plan, metrics: baseMetrics, rows: base }, { plan: variant(), metrics: m(), rows: rows() })}{!same() && !child && <> <Later>{oddsText(planSimulation(), simulation())}</Later></>}</p>
+            <YearChart label={headline()} line={base.map(value)} variant={same() ? undefined : rows().map(value)} bands={bands()} height={230} compact
+              year={year()} sign={yearSign(variant(), who, baseRow(), same() ? undefined : { variant: variantRow() }, range())} events={events()} onYear={setPicked} />
           </section>
           <section class="card compare" aria-labelledby="adjust-title">
             <div class="adjust-head">
@@ -311,7 +325,7 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
               </Show>
             </tbody>
           </table>
-          {!child && <Waiting fallback="" failed={<SimulationFailed retry={() => setAttempt((n) => n + 1)} />} on={[variant(), attempt()]}>{simulation() && planSimulation() && ""}</Waiting>}
+          <Waiting fallback="" failed={<SimulationFailed retry={() => setAttempt((n) => n + 1)} />} on={[variant(), attempt()]}>{simulation() && planSimulation() && ""}</Waiting>
         </section>
       </div>
       {!child && <StatusLegend />}

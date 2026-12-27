@@ -94,11 +94,18 @@ export const yearTitle = (plan: Plan, who: string, year: number) =>
 /** What the sign above the curve says about a year. */
 export interface Sign {
   when: string;
-  values: { kind: "only" | "base" | "variant" | "delta"; name?: string; text: string }[];
+  values: { kind: "only" | "base" | "variant" | "delta" | "range"; name?: string; text: string }[];
+}
+
+/** Names the unit once if both amounts share it. */
+function rangeText({ low, high }: { low: number; high: number }): string {
+  const [a, b] = [short(low), short(high)];
+  const unit = /\s(Mio|Tsd)\. €$/;
+  return `${unit.exec(a)?.[0] === unit.exec(b)?.[0] ? a.replace(unit, "") : a.replace(/\s€$/, "")} bis ${b}`;
 }
 
 /** With a comparison, a plan that ends before this year has no amount. */
-export function yearSign(plan: Plan, who: string, base: M.Row | undefined, comparison?: { variant: M.Row | undefined }): Sign {
+export function yearSign(plan: Plan, who: string, base: M.Row | undefined, comparison?: { variant: M.Row | undefined }, spread?: { low: number; high: number }): Sign {
   const child = M.isChild(plan, who);
   const row = (base ?? comparison?.variant)!;
   const ages = plan.persons
@@ -107,7 +114,8 @@ export function yearSign(plan: Plan, who: string, base: M.Row | undefined, compa
     .map((p) => row.ages[p.id]!);
   const when = [String(row.year), ages.length > 0 && `${ages.join(" und ")} ${ages.at(-1) === 1 ? "Jahr" : "Jahre"}`].filter(Boolean).join(" · ");
   const value = (r: M.Row | undefined) => (r ? short(M.curveValue(r, child)) : "–");
-  if (!comparison) return { when, values: [{ kind: "only", text: value(base) }] };
+  const range = spread ? [{ kind: "range" as const, name: "mittlere Hälfte", text: rangeText(spread) }] : [];
+  if (!comparison) return { when, values: [{ kind: "only", text: value(base) }, ...range] };
   const { variant } = comparison;
   return {
     when,
@@ -115,6 +123,7 @@ export function yearSign(plan: Plan, who: string, base: M.Row | undefined, compa
       { kind: "base", name: "Basisplan", text: value(base) },
       { kind: "variant", name: "Variante", text: value(variant) },
       ...(base && variant ? [{ kind: "delta" as const, text: difference(M.curveValue(variant, child) - M.curveValue(base, child), short) }] : []),
+      ...range,
     ],
   };
 }

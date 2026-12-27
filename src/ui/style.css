@@ -86,6 +86,14 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; background: var(--sky
 .sign .variant i { background: #a63f0c; }
 .sign .delta { font-weight: 700; }
 .sign .delta i { display: none; }
+.sign .values { flex-wrap: wrap; justify-content: center; }
+.sign > div { min-width: 0; }
+.sign .range { color: #4b5d74; font-weight: 400; }
+.sign .range i { width: 18px; height: 12px; border-radius: 3px; background: #86b6e2; }
+.sign .variant ~ .range i { background: #f2bfa3; }
+.spread-switch { display: flex; align-items: center; gap: 8px; font-size: 16px; white-space: nowrap; }
+.spread-switch input { width: 20px; height: 20px; margin: 0; accent-color: var(--blue); }
+.result-line { display: flex; flex-wrap: wrap; gap: 4px 24px; justify-content: space-between; align-items: baseline; }
 .sign button { flex: none; width: 40px; height: 44px; padding: 0; border: 0; background: none; color: var(--blue); }
 .sign button[aria-disabled] { opacity: 0.3; cursor: default; }
 .sign button svg { display: block; margin: 0 auto; transform: rotate(90deg); }
@@ -116,7 +124,8 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; background: var(--sky
 .legend span { display: flex; align-items: center; gap: 8px; }
 .legend i { width: 22px; border-radius: 4px; }
 .legend .line { height: 5px; background: var(--blue); }
-.legend .band { height: 14px; background: #8dbbe4; }
+.legend .band { height: 14px; background: #86b6e2; }
+.legend .band.wide { background: #b3d3f0; }
 .fold .legend .band { background: #a9cdee; }
 .fold .legend .band.wide { background: #d3e6f9; }
 .fold .chart { margin: 20px 0 12px; }
@@ -311,6 +320,7 @@ h3 { margin: 0; font-size: 16px; font-weight: 600; color: var(--blue); }
   .sign > div { flex-direction: column; align-items: center; padding: 5px 0; font-size: 16px; }
   /* The dots have the colors of the curves, and the table below shows the difference. */
   .sign .name, .sign .delta { display: none; }
+  .sign .range { flex-basis: 100%; justify-content: center; }
   .switch { width: 100%; }
   .switch button { flex: 1; }
   .category summary { padding: 18px 20px; }
@@ -324,7 +334,7 @@ h3 { margin: 0; font-size: 16px; font-weight: 600; color: var(--blue); }
 @media (max-width: 360px) {
   .sign button { width: 28px; }
   .sign .compared, .sign > div { font-size: 15px; }
-  .values { flex-direction: column; }
+  .sign .values { gap: 0 10px; }
   .year-head h2 { font-size: 25px; }
   .hero { padding: 20px 14px; }
   .fold { padding: 0 14px; }

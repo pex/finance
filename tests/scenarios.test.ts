@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { applyScenario, mergeScenario, metrics, project, viewOf, type Overrides } from "../src/ui/model.ts";
-import { byTopic, effectText, topicOf } from "../src/ui/scenarios.ts";
+import { byTopic, effectText, oddsText, topicOf } from "../src/ui/scenarios.ts";
 import type { Plan } from "../src/schema.ts";
 import { example } from "./helpers.ts";
 
@@ -24,4 +24,10 @@ it("puts the effect of every scenario into words", () => {
   expect(effect("return-high")).toMatch(/^[\d.]+ € mehr zum Rentenbeginn\.$/);
   for (const s of plan.scenarios) for (const who of ["all", ...plan.persons.map((p) => p.id)]) expect(effect(s.id, who)).toMatch(/\.$/);
   expect(effectText("all", outcome(plan, "all"), outcome(plan, "all"))).toBe("Am Ersparten ändert sich nichts.");
+});
+
+it("compares the simulations of plan and variant", () => {
+  const simulation = (successes: number) => ({ runs: 1000, successes, lowLastsUntil: null, leanest: null, years: [] });
+  expect(oddsText(simulation(762), simulation(549))).toBe("Reicht in 55 statt 76 von 100 Simulationen.");
+  expect(oddsText(simulation(762), simulation(758))).toBe("Reicht wie im Basisplan in 76 von 100 Simulationen.");
 });

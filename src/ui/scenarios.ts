@@ -1,3 +1,4 @@
+import type { Simulation } from "../engine/montecarlo.ts";
 import { euro, thousands } from "./format.ts";
 import * as M from "./model.ts";
 import type { Plan, Scenario } from "../schema.ts";
@@ -58,6 +59,12 @@ export function effectText(who: string, base: Outcome, variant: Outcome): string
     return Math.abs(b - a) < 0.5 ? "Am Depot mit 18 ändert sich nichts." : `${more(b - a, euro)} mit 18.`;
   }
   return [reach(base.metrics, variant.metrics), amount(who, base, variant)].filter(Boolean).join(" ");
+}
+
+/** How often the money lasts in the simulation, next to the plan. */
+export function oddsText(base: Simulation, variant: Simulation): string {
+  const [a, b] = [M.outOf100(base), M.outOf100(variant)];
+  return a === b ? `Reicht wie im Basisplan in ${b} von 100 Simulationen.` : `Reicht in ${b} statt ${a} von 100 Simulationen.`;
 }
 
 function reach(a: M.Metrics, b: M.Metrics): string {
