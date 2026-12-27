@@ -18,17 +18,39 @@ export const curveValue = (row: Row, child: boolean) => (child ? row.liquid + ro
 
 /** A point in time by age, with the year in brackets. The household names every adult still alive then. */
 function untilAge(plan: Plan, who: string, year: number): string {
-  const adults = adultsOf(plan);
-  const person = adults.find((p) => p.id === who);
+  const person = adultsOf(plan).find((p) => p.id === who);
   if (person) return `bis zum Alter von ${ageAtYearEnd(person, year)} (${year})`;
+  return `bis ${agesAt(plan, year)} ist (${year})`;
+}
+
+function agesAt(plan: Plan, year: number): string {
+  const adults = adultsOf(plan);
   const alive = adults.filter((p) => ageAtYearEnd(p, year) <= p.planningAge);
   // In the last year everyone has reached their planning age, some of them in earlier years.
   const atEnd = adults.every((p) => ageAtYearEnd(p, year) >= p.planningAge);
   const names = atEnd ? adults.map((p) => `${p.name} ${p.planningAge}`) : alive.map((p) => `${p.name} ${ageAtYearEnd(p, year)}`);
-  return `bis ${names.join(" und ")} ist (${year})`;
+  return names.join(" und ");
 }
 
 const reach = (m: Metrics): [number, string] => (m.lastsUntil === null ? [m.endYear, "mindestens"] : [m.lastsUntil, ""]);
+
+export type Status = "lasts" | "tight" | "runsOut";
+export const statusOf = (m: Metrics): Status => (m.lastsUntil !== null ? "runsOut" : m.tightFrom !== null ? "tight" : "lasts");
+
+/** When the status applies, by age first. */
+export function statusDetail(plan: Plan, who: string, m: Metrics): string {
+  const status = statusOf(m);
+  if (status === "lasts") return "Bis zum Ende des Plans";
+  if (status === "runsOut") return m.lastsUntil! < plan.household.firstYear ? `Reicht schon ${plan.household.firstYear} nicht` : `Reicht${reachEnding(plan, who, m.lastsUntil!)}`;
+  const person = adultsOf(plan).find((p) => p.id === who);
+  return `Ab ${person ? `dem Alter von ${ageAtYearEnd(person, m.tightFrom!)}` : agesAt(plan, m.tightFrom!)} (${m.tightFrom})`;
+}
+
+/** Points on the curve where the money gets tight and where it is gone. */
+export const statusEvents = (m: Metrics): Milestone[] => [
+  ...(m.tightFrom !== null && m.tightFrom !== (m.lastsUntil ?? Infinity) + 1 ? [{ name: "Wird knapp", year: m.tightFrom }] : []),
+  ...(m.lastsUntil !== null ? [{ name: "Geld aufgebraucht", year: m.lastsUntil + 1 }] : []),
+];
 
 /** How long the money lasts, for table cells and buttons. */
 export function reachText(plan: Plan, who: string, m: Metrics): string {

@@ -128,6 +128,16 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; background: var(--sky
 .preset { padding: 16px; border: 2px solid #fff; border-radius: 16px; background: #fff; text-align: left; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
 .preset strong { font-size: 18px; letter-spacing: -0.01em; }
 .preset[aria-pressed="true"] { border-color: #f5b62e; background: #fff0c4; }
+.preset .outcome { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.preset .outcome strong { font-size: 17px; line-height: 1.35; }
+.status-tag { display: inline-flex; align-items: center; gap: 7px; padding: 2px 12px 2px 9px; border-radius: 14px; font-size: 15px; font-weight: 700; white-space: nowrap; background: #d8eedf; color: #1d5233; }
+.status-tag.tight { background: #fff0c4; color: #5f4300; }
+.status-tag.runsOut { background: #fbdcd0; color: #7d2a0d; }
+.preset[aria-pressed="true"] .status-tag.tight { background: #fff; }
+.status-line { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-top: 14px; }
+.status-legend { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; align-items: center; margin-top: 20px; font-size: 15px; }
+.status-legend + p { margin-top: 10px; }
+.status-legend dt { justify-self: start; }
 .split { display: flex; flex-wrap: wrap; gap: 24px; align-items: stretch; }
 .compare { flex: 999 1 560px; padding: 32px 36px; }
 .compare h2 { font-size: 28px; line-height: 1.15; font-weight: 700; color: var(--ink); letter-spacing: -0.02em; text-wrap: balance; }

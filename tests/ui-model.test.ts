@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
-import { applyScenario, curveEvents, inheritanceNote, isStale, mergeScenario, milestones, planDeviation, project, reachSentence, reachText, slug, toggleScenario } from "../src/ui/model.ts";
+import { applyScenario, curveEvents, inheritanceNote, isStale, mergeScenario, metrics, milestones, planDeviation, project, reachSentence, reachText, slug, statusDetail, statusEvents, statusOf, toggleScenario } from "../src/ui/model.ts";
 import { planSchema } from "../src/schema.ts";
-import { account, example, flatPlan, own } from "./helpers.ts";
+import { account, example, expense, flatPlan, own } from "./helpers.ts";
 
 it("replaces conflicting templates and combines the rest", () => {
   const plan = example();
@@ -49,7 +49,7 @@ it("lists events in order and detects outdated assumptions", () => {
 
 it("says by age how long the money lasts", () => {
   const plan = flatPlan({ b: { birthMonth: "1985-01" } });
-  const metrics = (lastsUntil: number | null) => ({ assetsAtRetirement: null, monthlyGap: null, retirementYear: null, lastsUntil, endYear: 2065, leanest: null });
+  const metrics = (lastsUntil: number | null) => ({ assetsAtRetirement: null, monthlyGap: null, retirementYear: null, lastsUntil, endYear: 2065, tightFrom: null, leanest: null });
   const sentence = (who: string, lastsUntil: number | null) => reachSentence(plan, who, metrics(lastsUntil), "Das Geld reicht");
   expect(sentence("all", 2050)).toBe("Das Geld reicht, bis A 70 und B 65 ist (2050)");
   expect(sentence("b", 2050)).toBe("Das Geld reicht bis zum Alter von 65 (2050)");
@@ -84,4 +84,17 @@ it("explains the inheritance tax and blames it for a kink only if there is one",
   expect(poor).toContain("Besteuert wird auch der Anteil an Immobilie. Das verfügbare Vermögen reicht nicht");
   expect(poor).not.toContain("Knick");
   expect(note([])).toBeNull();
+});
+
+it("tells apart money that lasts, gets tight and runs out", () => {
+  const status = (value: number) => {
+    const plan = flatPlan({ b: null, a: { birthMonth: "1960-01" }, positions: [account("cash", own("a"), value)], cashflows: [expense("x", 1_000)] });
+    const m = metrics(plan);
+    return [statusOf(m), statusDetail(plan, "a", m), statusEvents(m).map((e) => e.year)];
+  };
+  // €12,000 a year for 14 years, 2027 to 2040.
+  expect(status(220_000)).toEqual(["lasts", "Bis zum Ende des Plans", []]);
+  // Less than €36,000 is left at the end of 2038.
+  expect(status(179_000)).toEqual(["tight", "Ab dem Alter von 78 (2038)", [2038]]);
+  expect(status(120_000)).toEqual(["runsOut", "Reicht bis zum Alter von 76 (2036)", [2034, 2037]]);
 });

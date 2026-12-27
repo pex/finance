@@ -1,3 +1,5 @@
+import { TIGHT_YEARS } from "../engine/index.ts";
+import type { Status } from "./model.ts";
 import type { EXPENSE_CATEGORIES, Plan, REQUIRED_ASSUMPTIONS, VOLATILITY_ASSUMPTIONS, WITHDRAWAL_RULES } from "../schema.ts";
 
 export const ASSUMPTION_LABELS: Record<(typeof REQUIRED_ASSUMPTIONS)[number] | (typeof VOLATILITY_ASSUMPTIONS)[number], string> = {
@@ -42,6 +44,12 @@ export const RULE_LABELS: Record<(typeof WITHDRAWAL_RULES)[number], { name: stri
 export const SURPLUS_LABELS: Record<Plan["household"]["surplusTo"], string> = {
   account: "Bleibt übrig, aufs Konto",
   depot: "Bleibt übrig, ins Depot",
+};
+
+export const STATUS_LABELS: Record<Status, { name: string; explanation: string }> = {
+  lasts: { name: "Trägt", explanation: "Das Geld reicht bis zum Ende des Plans, mit Reserve." },
+  tight: { name: "Wird knapp", explanation: `Das Geld reicht, aber Konten und Depots decken im Ruhestand irgendwann weniger als ${TIGHT_YEARS} weitere Jahre.` },
+  runsOut: { name: "Geht aus", explanation: "Konten und Depots sind vor dem Ende des Plans aufgebraucht." },
 };
 
 export const SIMPLIFICATIONS = [

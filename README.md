@@ -39,6 +39,14 @@ Every push to `main` is checked and then deployed to GitHub Pages (`.github/work
 `note` of an entry: "fehlt" or "unbekannt" marks a missing value, "geschätzt", "Schätzung", "Annahme" or "angenommen" an
 estimate. Assumptions with a source are marked once `asOf` is older than a year.
 
+## Does the money last?
+Every scenario gets a status, for the assumed returns without fluctuations:
+
+- "Trägt": no shortfall until the end of the plan.
+- "Wird knapp": no shortfall, but at some point in retirement the accounts and depots cover fewer than three further
+  years of withdrawals (`TIGHT_YEARS` in `src/engine/index.ts`). Inheritance tax and one-off expenses do not count.
+- "Geht aus": a shortfall before the end of the plan.
+
 ## Simulation
 - 1,000 random paths of returns and inflation, in a web worker. The result is how often the money lasts, plus percentiles
   per year. `simulation.seed` and `simulation.runs` in the plan change the draws, the same seed gives the same result.

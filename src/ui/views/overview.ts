@@ -6,6 +6,7 @@ import { h, svg } from "../dom.ts";
 import { moneyFlows } from "../flows.ts";
 import { day, euro, pct, thousands } from "../format.ts";
 import { SURPLUS_LABELS } from "../labels.ts";
+import { statusLine } from "../status.ts";
 import { sankey } from "../sankey.ts";
 import { baseSimulation } from "../simulation.ts";
 import * as M from "../model.ts";
@@ -89,7 +90,7 @@ export function overviewView({ plan, who }: Context): Node[] {
   }
 
   // --- Curve ---------------------------------------------------------------------
-  const events = M.curveEvents(plan, who, last);
+  const events = [...M.curveEvents(plan, who, last), ...(child ? [] : M.statusEvents(result))];
   const curve = chart({
     label: `${child ? "Depot" : "Verfügbares Vermögen"} von ${thousands(value(rows[0]!))} Ende ${first} bis ${thousands(value(rows.at(-1)!))} Ende ${last}`,
     line: rows.map((r) => ({ year: r.year, value: value(r) })),
@@ -314,6 +315,7 @@ export function overviewView({ plan, who }: Context): Node[] {
       { class: "hero first-tab", "aria-label": "Vermögen über die Zeit" },
       h("h1", {}, headline),
       h("p", { class: "soft" }, subline),
+      !child && statusLine(plan, who, result),
       h("div", { class: "hero-row" }, h("div", {}, amountLabel, amount, happening), family),
       curve.element,
       h("div", { class: "slider-row" }, slider),
