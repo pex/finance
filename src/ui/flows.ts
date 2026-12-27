@@ -1,5 +1,6 @@
 import type { Row } from "../engine/index.ts";
 import type { ExpenseCategory, Plan } from "../schema.ts";
+import { BLUE, DARK_GREEN, GREEN, GREY, LIGHT, PURPLE, RED, YELLOW } from "./colors.ts";
 import { CATEGORY_LABELS, SURPLUS_LABELS } from "./labels.ts";
 
 export interface FlowItem {
@@ -22,13 +23,6 @@ export interface MoneyFlows {
   total: number;
 }
 
-const BLUE = "#1558B0";
-const LIGHT = "#84B4E3";
-const GREEN = "#5E9C76";
-const YELLOW = "#F5B62E";
-const RED = "#C4451C";
-const GREY = "#8494A7";
-const PURPLE = "#8E7CC3";
 /** Smaller amounts per month are rounding noise. */
 const MINIMUM = 1;
 
@@ -81,7 +75,7 @@ export function moneyFlows(row: Row, surplusTo: Plan["household"]["surplusTo"]):
   ];
   // What is left over is saved as well. The engine puts it into the account or the depot.
   const rest = sum(sources) - uses.reduce((s, g) => s + sum(g.items), 0);
-  uses.at(-1)!.items.push({ name: SURPLUS_LABELS[surplusTo], value: rest, color: "#2F6B49", target: "withdrawal" });
+  uses.at(-1)!.items.push({ name: SURPLUS_LABELS[surplusTo], value: rest, color: DARK_GREEN, target: "withdrawal" });
 
   const groups = uses.map((g) => ({ ...g, items: shown(g.items) })).map((g) => ({ ...g, value: sum(g.items) })).filter((g) => g.items.length > 0);
   return { sources: shown(sources), uses: groups, total: sum(shown(sources)) };

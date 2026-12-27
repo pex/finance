@@ -274,21 +274,21 @@ export function categories(plan: Plan, who: string): Category[] {
 function describe(p: Position, plan: Plan): { value: string; detail: string } {
   switch (p.kind) {
     case "depot":
-      return { value: euro(p.value), detail: [p.monthlyContribution > 0 && `Sparrate ${euro(p.monthlyContribution)}`, !p.coversRetirement && "nicht für den Ruhestand"].filter(Boolean).join(" · ") };
+      return { value: euro(p.value), detail: join(p.monthlyContribution > 0 && `Sparrate ${euro(p.monthlyContribution)}`, !p.coversRetirement && "nicht für den Ruhestand") };
     case "account":
       return { value: euro(p.value), detail: "" };
     case "loan":
-      return { value: `− ${euro(p.balance + p.accruedInterest)}`, detail: [pct(p.rate), p.fixedUntil && `fest bis ${month(p.fixedUntil)}, dann ${pct(p.followUpRate!)}`, p.monthlyPayment > 0 && `Rate ${euro(p.monthlyPayment)}`, p.maturity && `fällig ${month(p.maturity)}`].filter(Boolean).join(" · ") };
+      return { value: `− ${euro(p.balance + p.accruedInterest)}`, detail: join(pct(p.rate), p.fixedUntil && `fest bis ${month(p.fixedUntil)}, dann ${pct(p.followUpRate!)}`, p.monthlyPayment > 0 && `Rate ${euro(p.monthlyPayment)}`, p.maturity && `fällig ${month(p.maturity)}`) };
     case "pensionContract":
       return { value: euro(p.value), detail: `${p.type === "ruerup" ? "Rürup" : "Private Rente"} ab ${p.startAge.toLocaleString("de-DE")} · Beitrag ${euro(p.monthlyContribution)}` };
     case "statutoryPension":
-      return { value: `${euro(p.expectedMonthlyAmount)} im Monat`, detail: [`bei Arbeit bis ${p.standardAge}`, `bisher erreicht ${euro(p.earnedMonthlyAmount)}`, p.childRaising.monthlyAmount > 0 && `Kindererziehung ${p.childRaising.included ? "enthalten" : "nicht enthalten"}`].filter(Boolean).join(" · ") };
+      return { value: `${euro(p.expectedMonthlyAmount)} im Monat`, detail: join(`bei Arbeit bis ${p.standardAge}`, `bisher erreicht ${euro(p.earnedMonthlyAmount)}`, p.childRaising.monthlyAmount > 0 && `Kindererziehung ${p.childRaising.included ? "enthalten" : "nicht enthalten"}`) };
     case "property":
     case "business": {
       const sale = plan.events.find((e) => e.type === "sale" && e.position === p.id);
       const planned = sale?.type === "sale" ? `Verkauf ${sale.year}` : "kein Verkauf geplant";
       const running = p.kind === "property" ? p.annualMaintenance > 0 && `Instandhaltung ${euro(p.annualMaintenance)} im Jahr` : p.annualDistribution > 0 && `Ausschüttung ${euro(p.annualDistribution)} im Jahr`;
-      return { value: euro(p.value), detail: [running, planned].filter(Boolean).join(" · ") };
+      return { value: euro(p.value), detail: join(running, planned) };
     }
   }
 }

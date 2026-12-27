@@ -3,6 +3,7 @@ import { loanYear, type LoanState } from "../engine/loans/schedule.ts";
 import { ageAtYearEnd, monthAfterAge, resolveMoment } from "../engine/time.ts";
 import { applyScenarios } from "../scenario.ts";
 import { euro, thousands } from "./format.ts";
+import type { Simulation } from "../engine/montecarlo.ts";
 import type { Adult, Plan, PositionOf, Scenario, Shares } from "../schema.ts";
 
 export const adultsOf = (plan: Plan) => plan.persons.filter((p): p is Adult => p.role === "adult");
@@ -127,6 +128,8 @@ export function togetherText(plan: Plan, who: string, m: Metrics): string | null
   if ((together.lastsUntil ?? Infinity) <= m.lastsUntil) return null;
   return `Zusammen mit ${partner.name} reicht es${reachPhrase(plan, "all", together)}`;
 }
+
+export const incomeOf = (r: Row) => r.employment + r.otherIncome + r.statutoryPension + r.privatePension + r.disabilityBenefit;
 
 export function withEquityReturn(plan: Plan, delta: number): Plan {
   return { ...plan, assumptions: plan.assumptions.map((a) => (a.id === "return-equity" ? { ...a, value: a.value + delta } : a)) };
@@ -293,3 +296,19 @@ function hasFinalPayment(plan: Plan, loan: PositionOf<"loan">, maturityYear: num
 }
 
 export { metrics, project, type Metrics, type Row };
+
+/** What the simulation says about a view. Children are judged by their depot at 18, in the year grownIn. */
+export function safetyText(plan: Plan, who: string, s: Simulation, grownIn?: number): { title: string; detail: string } {
+  if (isChild(plan, who)) {
+    const grown = s.years.find((y) => y.year === grownIn);
+    return { title: grown ? `Mit 18 sind es in 80 von 100 Fällen ${thousands(grown[10])} bis ${thousands(grown[90])}.` : "So kann sich das Depot entwickeln.", detail: "" };
+  }
+  const { firstYear, withdrawal } = plan.household;
+  const low = s.lowLastsUntil;
+  const lean = withdrawal.rule !== "need" && s.leanest
+    ? `Gemeint ist der Mindestbedarf, ${Math.round(withdrawal.minimumShare * 100)} % der geplanten Ausgaben. Im knappsten Jahr sind in der Mitte der Fälle ${Math.round(s.leanest.median * 100)} % gedeckt. `
+    : "";
+  const worst = low === null ? "Selbst in den schlechtesten 10 von 100 Fällen reicht es bis zum Ende des Plans. "
+    : `In den schlechtesten 10 von 100 Fällen reicht es${low < firstYear ? ` schon ${firstYear} nicht` : `${reachEnding(plan, who, low, "höchstens")} (${low})`}. `;
+  return { title: `In ${outOf100(s)} von 100 Fällen reicht ${savingsOf(plan, who)}.`, detail: lean + worst };
+}

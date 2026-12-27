@@ -1,3 +1,4 @@
+import solid from "@solidjs/vite-plugin";
 import { defineConfig } from "vitest/config";
 
 const CSP = [
@@ -16,6 +17,7 @@ export default defineConfig({
   base: "./",
   build: { target: "es2023", assetsInlineLimit: 0, modulePreload: { polyfill: false } },
   plugins: [
+    solid(),
     {
       // Build only: the dev server needs a connection to the browser.
       name: "csp",
