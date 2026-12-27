@@ -18,4 +18,6 @@ export const compact = (n: number) =>
 
 const MONTHS = ["Jan.", "Feb.", "März", "April", "Mai", "Juni", "Juli", "Aug.", "Sept.", "Okt.", "Nov.", "Dez."];
 export const month = (iso: string) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
+/** For tables on narrow screens, such as 5.7.2027. */
+export const shortDay = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("de-DE");
 export const day = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("de-DE", { day: "numeric", month: "long", year: "numeric" });

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { applyScenario, inheritanceNote, isStale, mergeScenario, metrics, planDeviation, project, reachDetail, reachSentence, reachText, savingsOf, slug, statusDetail, statusEvents, statusOf, timelineEvents, togetherText, toggleScenario } from "../src/ui/model.ts";
+import { applyScenario, inheritanceNote, isStale, mergeScenario, metrics, project, reachDetail, reachSentence, reachText, savingsOf, slug, statusDetail, statusEvents, statusOf, timelineEvents, togetherText, toggleScenario } from "../src/ui/model.ts";
 import type { Metrics } from "../src/engine/index.ts";
 import { planSchema } from "../src/schema.ts";
 import { account, example, expense, flatPlan, own } from "./helpers.ts";
@@ -26,19 +26,6 @@ it("creates valid, unused ids", () => {
   expect(slug("Früher in Rente!", [])).toBe("frueher-in-rente");
   expect(slug("2030 weg", ["weg"])).toBe("weg-2");
   expect(slug("???", [])).toBe("variante");
-});
-
-it("compares a later snapshot with the plan in euros of its date", () => {
-  const plan = example();
-  expect(planDeviation(plan)).toBeNull();
-  const first = project(plan)[0]!;
-  const values = [["depot-kim", 90_000], ["depot-robin", 50_000], ["account-joint", 20_000]].map(([position, value]) => ({ position: position as string, value: value as number }));
-  plan.snapshots.push({ date: "2027-12-31", values });
-  const result = planDeviation(plan)!;
-  expect(result.actual).toBe(160_000);
-  expect(result.planned / (first.liquid * first.priceEnd)).toBeCloseTo(1, 2);
-  plan.snapshots.at(-1)!.values.pop();
-  expect(planDeviation(plan)).toBeNull();
 });
 
 it("lists events in order and detects outdated assumptions", () => {

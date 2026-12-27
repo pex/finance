@@ -3,6 +3,7 @@ import "./style.css";
 import { createMemo, createSignal, flush, For, Show } from "solid-js";
 import { render } from "@solidjs/web";
 import type { Plan } from "../schema.ts";
+import { refreshRemembered } from "./storage.ts";
 import { personName } from "./model.ts";
 import { Chevron } from "./parts.tsx";
 import { Assumptions, reveal } from "./views/assumptions.tsx";
@@ -67,7 +68,7 @@ function App() {
           return View && (
             <View plan={plan} who={person} picked={picked} setPicked={setPicked}
               setWho={(next) => { setWho(next); select.focus(); }}
-              replacePlan={(next) => setFile({ plan: next, name })} />
+              replacePlan={(next) => { setFile({ plan: next, name }); void refreshRemembered({ name, text: JSON.stringify(next) }); }} />
           );
         });
         return (
