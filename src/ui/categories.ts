@@ -182,7 +182,7 @@ export function categories(plan: Plan, who: string): Category[] {
     },
     {
       id: "assets",
-      title: "Vermögen und Schulden",
+      title: "Vermögen",
       facts: [
         ...(kinds("depot", "account") ? [{ name: "Konten und Depots", value: euro(total((p) => (p.kind === "depot" || p.kind === "account" ? p.value : 0))) }] : []),
         ...(kinds("property", "business") ? [{ name: "Immobilie und Firma", value: euro(total((p) => (p.kind === "property" || p.kind === "business" ? p.value : 0))) }] : []),
@@ -225,7 +225,7 @@ export function categories(plan: Plan, who: string): Category[] {
         { id: "growth", title: "Preise, Gehälter und Renten", lines: assumed((id) => !id.startsWith("return-") && !isTax(id) && !isVolatility(id)) },
         {
           id: "volatility",
-          title: "Übliche Schwankung im Jahr, nur für die Simulation",
+          title: "Schwankung in der Simulation",
           lines: [
             ...VOLATILITY_ASSUMPTIONS.flatMap((id) => {
               const own = assumed((x) => x === id);
@@ -238,7 +238,7 @@ export function categories(plan: Plan, who: string): Category[] {
     },
     {
       id: "taxes",
-      title: "Steuern und Krankenversicherung",
+      title: "Steuern und Abgaben",
       facts: insured.map((p) => ({
         name: `Krankenversicherung ${p.name}`,
         value: p.healthInsurance.type === "private" ? `privat, ${euro(p.healthInsurance.monthlyAmount)}` : "gesetzlich",

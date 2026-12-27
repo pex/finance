@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { applyScenario, curveEvents, inheritanceNote, isStale, mergeScenario, metrics, milestones, planDeviation, project, reachDetail, reachSentence, reachText, savingsOf, slug, statusDetail, statusEvents, statusOf, togetherText, toggleScenario } from "../src/ui/model.ts";
+import { applyScenario, inheritanceNote, isStale, mergeScenario, metrics, planDeviation, project, reachDetail, reachSentence, reachText, savingsOf, slug, statusDetail, statusEvents, statusOf, timelineEvents, togetherText, toggleScenario } from "../src/ui/model.ts";
 import type { Metrics } from "../src/engine/index.ts";
 import { planSchema } from "../src/schema.ts";
 import { account, example, expense, flatPlan, own } from "./helpers.ts";
@@ -42,7 +42,7 @@ it("compares a later snapshot with the plan in euros of its date", () => {
 });
 
 it("lists events in order and detects outdated assumptions", () => {
-  const years = milestones(example(), "all", 2083).map((m) => m.year);
+  const years = timelineEvents(example(), "all", 2083, 1_000_000).map((m) => m.year);
   expect(years).toEqual(years.toSorted((a, b) => a - b));
   expect(isStale("2025-12-01", new Date("2026-12-27"))).toBe(true);
   expect(isStale("2026-01-01", new Date("2026-12-27"))).toBe(false);
@@ -99,11 +99,15 @@ it("says what happens after the savings are gone", () => {
   expect(once.text).toBe("Das ist 2029. Haus und Bs Geld sind nicht eingerechnet.");
 });
 
-it("marks events that change the curve", () => {
+it("marks only payments that show in the curve", () => {
   const loan = (extra: object) => ({ kind: "loan", id: "loan", name: "Darlehen", owners: own("a"), split: own("a"), balance: 12_000, rate: 0, monthlyPayment: 100, maturity: "2030-12", ...extra });
   const events = [{ type: "oneOff", id: "roof", name: "Dach", direction: "expense", amount: 20_000, when: "2028-05", split: own("b") }];
-  const marked = (who: string, extra: object = {}) => curveEvents(flatPlan({ positions: [loan(extra)], events }), who, 2060);
+  const marked = (who: string, extra: object = {}, peak = 100_000) =>
+    timelineEvents(flatPlan({ positions: [loan(extra)], events }), who, 2060, peak).filter((e) => !/^(Heute|Ende|Rente .)$/.test(e.name));
   expect(marked("all")).toEqual([{ name: "Dach", year: 2028 }, { name: "Darlehen wird fällig", year: 2030 }]);
+  // 1 % of the peak: 20,000 for the roof still counts, the rest of the loan does not.
+  expect(marked("all", {}, 2_000_000)).toEqual([{ name: "Dach", year: 2028 }]);
+  expect(marked("all", {}, 2_000_001)).toEqual([]);
   expect(marked("a").map((e) => e.year)).toEqual([2030]);
   expect(marked("b").map((e) => e.year)).toEqual([2028]);
   // Paid off by the instalments before it falls due.

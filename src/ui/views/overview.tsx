@@ -12,6 +12,7 @@ import { Legend, SimulationFailed, Waiting } from "../parts.tsx";
 import { Sankey } from "../sankey.tsx";
 import { baseSimulation } from "../simulation.ts";
 import { StatusLine } from "../status.tsx";
+import { Timeline } from "../timeline.tsx";
 
 const BAND = 0.015;
 const FACES = ["#FFFFFF", "#FFD98A", "#FFC3AB", "#C6E8D3", "#D9D2F5"];
@@ -69,22 +70,14 @@ export function Overview({ plan, who, setWho }: ViewProps) {
 
   // --- The selected year ---------------------------------------------------------------
   const start = child ? grown?.year ?? first : Math.min(last, Math.max(first, result.retirementYear ?? first));
-  const [selected, setSelected] = createSignal<{ year: number; jump?: string }>({ year: start });
-  const year = () => selected().year;
+  const [year, setYear] = createSignal(start);
   const row = createMemo(() => rows.find((r) => r.year === year())!);
-  const YearSlider = () => (
-    <input type="range" class="years" min={first} max={last} step="1" aria-label="Jahr wählen" value={year()} aria-valuetext={`${year()}, ${thousands(value(row()))}`}
-      onInput={(e) => setSelected({ year: Number(e.currentTarget.value) })} />
-  );
 
   // --- Curve -----------------------------------------------------------------------------
-  const events = [...M.curveEvents(plan, who, last), ...(child ? [] : M.statusEvents(result))];
   const line = rows.map((r) => ({ year: r.year, value: value(r) }));
   const bands = [{ fill: "#A9CDEE", points: rows.map((r, i) => ({ year: r.year, low: value(low[i]!), high: value(high[i]!) })) }];
   const stock = child ? "Depot" : "Verfügbares Vermögen";
-  const jumps = M.milestones(plan, who, last);
-  // Several stages can share a year, only one is highlighted.
-  const current = createMemo(() => jumps.find((j) => j.year === year() && j.name === selected().jump) ?? jumps.find((j) => j.year === year()));
+  const events = [...M.timelineEvents(plan, who, last, Math.max(...line.map((p) => p.value))), ...(child ? [] : M.statusEvents(result))];
   const alive = () => persons.map((p) => ({ p, age: ageAtYearEnd(p, year()) })).filter(({ p, age }) => p.role === "child" || age <= p.planningAge);
 
   const Introduction = () => {
@@ -139,20 +132,15 @@ export function Overview({ plan, who, setWho }: ViewProps) {
           <div>
             <div class="soft">{stock} Ende {year()}</div>
             <div class="amount">{thousands(value(row()))}</div>
-            <div class="happening">{events.filter((e) => e.year === year()).map((e) => e.name).join(", ")}</div>
           </div>
           <ul class="family" aria-label="Alter in diesem Jahr">
             <For each={alive()} keyed={(x) => x.p.id}>{(x) => <Face name={x().p.name} age={x().age} color={FACES[plan.persons.indexOf(x().p) % FACES.length]!} />}</For>
           </ul>
         </div>
         <Chart label={`${stock} von ${thousands(line[0]!.value)} Ende ${first} bis ${thousands(line.at(-1)!.value)} Ende ${last}`}
-          line={line} bands={bands} events={events} marker={{ year: year(), value: value(row()) }} height={310} />
-        <div class="slider-row"><YearSlider /></div>
+          line={line} bands={bands} marker={{ year: year(), value: value(row()) }} height={310} />
+        <Timeline events={events} first={first} last={last} year={year()} valueText={thousands(value(row()))} onYear={setYear} />
         <div class="hero-foot">
-          <div class="jumps" role="group" aria-label="Zu einem Jahr springen">
-            <span class="muted" aria-hidden="true">Springen zu</span>
-            <For each={jumps}>{(j) => <button class="jump" aria-current={j === current() ? "true" : undefined} onClick={() => setSelected({ year: j.year, jump: j.name })}>{j.name}</button>}</For>
-          </div>
           <Legend items={[{ mark: "line", name: `Basisplan, Aktien ${pct(equity)}` }, { mark: "band", name: `${pct(equity - BAND)} bis ${pct(equity + BAND)}` }]} />
         </div>
       </section>
@@ -181,13 +169,14 @@ export function Overview({ plan, who, setWho }: ViewProps) {
 
       <Show when={!child}>
         <section class="card flows">
-          <h2 class="strong">Wohin fließt das Geld {year()}?</h2>
+          <h2 class="strong">Geldfluss {year()}</h2>
           <p class="soft">{flowText()}</p>
           <div class="jumps" role="group" aria-label="Jahr wählen">
-            <button class="jump" onClick={() => setSelected({ year: first })}>Heute</button>
-            {result.retirementYear !== null && result.retirementYear > first && <button class="jump" onClick={() => setSelected({ year: result.retirementYear! })}>Im Ruhestand</button>}
+            <button class="jump" onClick={() => setYear(first)}>Heute</button>
+            {result.retirementYear !== null && result.retirementYear > first && <button class="jump" onClick={() => setYear(result.retirementYear!)}>Im Ruhestand</button>}
           </div>
-          <YearSlider />
+          <input type="range" class="years" min={first} max={last} step="1" aria-label="Jahr wählen" value={year()} aria-valuetext={String(year())}
+            onInput={(e) => setYear(Number(e.currentTarget.value))} />
           <Sankey flows={moneyFlows(row(), plan.household.surplusTo)} />
         </section>
       </Show>
@@ -236,7 +225,7 @@ export function Overview({ plan, who, setWho }: ViewProps) {
   );
 }
 
-const SafetyTitle = (props: { child: boolean }) => <h2 class="strong">{props.child ? "Wie sehr kann das schwanken?" : "Wie sicher ist der Plan?"}</h2>;
+const SafetyTitle = (props: { child: boolean }) => <h2 class="strong">{props.child ? "Wie stark schwankt es?" : "Wie sicher ist der Plan?"}</h2>;
 
 function Safety(props: { plan: Plan; who: string; simulation: Simulation; horizon: number; grownIn: number | undefined }) {
   const text = createMemo(() => M.safetyText(props.plan, props.who, props.simulation, props.grownIn));
@@ -244,9 +233,9 @@ function Safety(props: { plan: Plan; who: string; simulation: Simulation; horizo
   const end = () => years().at(-1)!;
   return (
     <>
-      <h2 class="strong">{text().title}</h2>
-      <p class="soft">{text().detail}{props.simulation.runs.toLocaleString("de-DE")} zufällige Verläufe, in denen Renditen und Inflation von Jahr zu Jahr schwanken.</p>
-      <Chart label={`${text().title} In der Mitte der Fälle sind es Ende ${end().year} ${thousands(end()[50])}, in den unteren 10 von 100 höchstens ${thousands(end()[10])}.`}
+      <SafetyTitle child={M.isChild(props.plan, props.who)} />
+      <p class="soft"><strong>{text().result}</strong> {text().detail}{props.simulation.runs.toLocaleString("de-DE")} zufällige Verläufe, in denen Renditen und Inflation von Jahr zu Jahr schwanken.</p>
+      <Chart label={`${text().result} In der Mitte der Fälle sind es Ende ${end().year} ${thousands(end()[50])}, in den unteren 10 von 100 höchstens ${thousands(end()[10])}.`}
         line={years().map((y) => ({ year: y.year, value: y[50] }))}
         bands={[
           { fill: "#D3E6F9", points: years().map((y) => ({ year: y.year, low: y[10], high: y[90] })) },

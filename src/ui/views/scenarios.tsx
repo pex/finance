@@ -124,7 +124,9 @@ export function Scenarios({ plan, who, replacePlan }: ViewProps) {
     return whenResting(() => new Map(M.adultsOf(p).map((a) => [a.id, M.earliestText(p, a)])));
   }, { lazy: true });
   const safetyText = (s: Simulation) => `${M.outOf100(s)} von 100`;
-  const leanText = (s: Simulation) => (s.leanest ? `${Math.round(s.leanest.median * 100)} % des Plans` : "–");
+  const leanText = (s: Simulation) => (s.leanest ? `${Math.round(s.leanest.median * 100)} %` : "–");
+  /** Without a rule that cuts expenses, the middle case says nothing beyond "x von 100". */
+  const hasRule = () => plan.household.withdrawal.rule !== "need" || variantRule() !== "need";
   // In development Solid warns about abandoned flights here. That is fine: the work only starts after the wait.
   /** Shows "…" after every change until the new result is there. */
   const Later = (props: { children: Element }) => <Waiting fallback="…" failed="–" on={[variant(), attempt()]}>{props.children}</Waiting>;
@@ -139,8 +141,10 @@ export function Scenarios({ plan, who, replacePlan }: ViewProps) {
     : `${same() ? "" : `${M.laterText(m())} `}Im Basisplan reicht es${M.reachPhrase(plan, who, baseMetrics)}. ${same() ? M.laterText(baseMetrics) : ""}`.trim();
   const value = (r: M.Row) => ({ year: r.year, value: M.curveValue(r, child) });
   const money = (n: number | null, f = euro) => (n === null ? "–" : f(n));
-  const Line = (props: { name: string; base: Element; variant: Element }) => (
-    <tr><th scope="row">{props.name}</th><td>{props.base}</td><td>{props.variant}</td></tr>
+  /** Pensions can exceed the expenses, then nothing comes from the savings. */
+  const fromSavings = (x: M.Metrics) => (x.monthlyGap === null ? null : Math.max(0, x.monthlyGap));
+  const Line = (props: { name: string; detail?: string; base: Element; variant: Element }) => (
+    <tr><th scope="row">{props.name}{props.detail && <span class="muted small">{props.detail}</span>}</th><td>{props.base}</td><td>{props.variant}</td></tr>
   );
 
   // --- Controls ------------------------------------------------------------------------
@@ -199,8 +203,9 @@ export function Scenarios({ plan, who, replacePlan }: ViewProps) {
         {!child && <StatusLegend />}
       </section>
       <div class="split">
-        <section class="card compare" aria-label="Vergleich" aria-live="off">
-          <h2>{headline()}</h2>
+        <section class="card compare" aria-live="off">
+          <h2 class="strong">Vergleich</h2>
+          <p class="result">{headline()}</p>
           <p class="soft">{explanation()}</p>
           <Chart label={headline()} line={base.map(value)} variant={same() ? undefined : M.project(variant(), view).map(value)}
             events={child ? [] : M.statusEvents(m())} height={340} />
@@ -209,15 +214,17 @@ export function Scenarios({ plan, who, replacePlan }: ViewProps) {
             <tbody>
               <Show when={!child} fallback={<Line name="Depot mit 18" base={thousands(M.childAt18(plan, who)?.value ?? 0)} variant={thousands(M.childAt18(variant(), who)?.value ?? 0)} />}>
                 <Line name="Vermögen bei Rentenbeginn" base={money(baseMetrics.assetsAtRetirement, thousands)} variant={money(m().assetsAtRetirement, thousands)} />
-                <Line name="Lücke im Monat" base={money(baseMetrics.monthlyGap)} variant={money(m().monthlyGap)} />
+                <Line name="Monatlich aus Erspartem" detail="im ersten vollen Rentenjahr" base={money(fromSavings(baseMetrics))} variant={money(fromSavings(m()))} />
                 <Line name="Trägt es durch die Rente?" base={<StatusTag status={M.statusOf(baseMetrics)} />} variant={<StatusTag status={M.statusOf(m())} />} />
                 <Line name="Das Ersparte reicht" base={M.reachText(plan, who, baseMetrics)} variant={M.reachText(variant(), who, m())} />
-                <Line name="Alltag im knappsten Rentenjahr" base={M.leanestText(baseMetrics)} variant={M.leanestText(m())} />
+                <Line name="Gedeckte Ausgaben" detail="im knappsten Rentenjahr" base={M.leanestText(baseMetrics)} variant={M.leanestText(m())} />
                 <For each={adults.filter((a) => who === "all" || a.id === who)}>
                   {(a) => <Line name={`Rente ${a.name} frühestens`} base={M.earliestText(plan, a)} variant={<Later>{earliest().get(a.id)}</Later>} />}
                 </For>
                 <Line name="Reicht in der Simulation" base={<Later>{safetyText(planSimulation())}</Later>} variant={<Later>{safetyText(simulation())}</Later>} />
-                <Line name="Knappstes Jahr in der Simulation" base={<Later>{leanText(planSimulation())}</Later>} variant={<Later>{leanText(simulation())}</Later>} />
+                <Show when={hasRule()}>
+                  <Line name="Gedeckte Ausgaben" detail="im knappsten Jahr der Simulation, mittlerer Fall" base={<Later>{leanText(planSimulation())}</Later>} variant={<Later>{leanText(simulation())}</Later>} />
+                </Show>
               </Show>
             </tbody>
           </table>
@@ -247,7 +254,7 @@ export function Scenarios({ plan, who, replacePlan }: ViewProps) {
         </section>
       </div>
       <p class="muted small">
-        Die Simulation rechnet {(plan.simulation?.runs ?? 1000).toLocaleString("de-DE")} Verläufe mit schwankenden Renditen und schwankender Inflation. Basisplan und Variante erleben dieselben Verläufe. Beim knappsten Jahr zählt der mittlere Verlauf. Mit einer Entnahmeregel heißt „reicht“, dass der Mindestbedarf gedeckt ist.
+        Die Simulation rechnet {(plan.simulation?.runs ?? 1000).toLocaleString("de-DE")} Verläufe mit schwankenden Renditen und schwankender Inflation. Basisplan und Variante erleben dieselben Verläufe. Mit einer Entnahmeregel heißt „reicht“, dass der Mindestbedarf gedeckt ist.
       </p>
     </>
   );
