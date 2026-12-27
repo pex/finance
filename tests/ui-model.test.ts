@@ -135,5 +135,5 @@ it("tells apart money that lasts, gets tight and runs out", () => {
   expect(status(220_000)).toEqual(["lasts", "Bis zum Ende des Plans", []]);
   // Less than €36,000 is left at the end of 2038.
   expect(status(179_000)).toEqual(["tight", "Ab dem Alter von 78 (2038)", [2038]]);
-  expect(status(120_000)).toEqual(["runsOut", "Reicht bis zum Alter von 76 (2036)", [2034, 2037]]);
+  expect(status(120_000)).toEqual(["runsOut", "Bis zum Alter von 76 (2036)", [2034, 2037]]);
 });

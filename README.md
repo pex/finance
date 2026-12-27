@@ -45,7 +45,7 @@ Every scenario gets a status, for the assumed returns without fluctuations:
 - "Trägt": no shortfall until the end of the plan.
 - "Wird knapp": no shortfall, but at some point in retirement the accounts and depots cover fewer than three further
   years of withdrawals (`TIGHT_YEARS` in `src/engine/index.ts`). Inheritance tax and one-off expenses do not count.
-- "Geht aus": a shortfall before the end of the plan.
+- "Reicht nicht": a shortfall before the end of the plan.
 
 The app says "Erspartes" for the accounts and depots that cover retirement. After they are used up, it names the median
 monthly shortfall of the following years, without inheritance tax and one-off expenses, and only if every one of them has
