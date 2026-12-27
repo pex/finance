@@ -34,6 +34,10 @@ function agesAt(plan: Plan, year: number): string {
   return names.join(" und ");
 }
 
+/** Ages of the person, or of every adult still alive then. */
+export const agesIn = (plan: Plan, who: string, year: number): number[] =>
+  adultsOf(plan).filter((p) => (adultsOf(plan).some((a) => a.id === who) ? p.id === who : ageAtYearEnd(p, year) <= p.planningAge)).map((p) => ageAtYearEnd(p, year));
+
 export type Status = "lasts" | "tight" | "runsOut";
 export const statusOf = (m: Metrics): Status => (m.lastsUntil !== null ? "runsOut" : m.tightFrom !== null ? "tight" : "lasts");
 

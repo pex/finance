@@ -97,7 +97,8 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; background: var(--sky
 .sign .variant ~ .range i { background: #f2bfa3; }
 .spread-switch { display: flex; align-items: center; gap: 8px; font-size: 16px; white-space: nowrap; }
 .spread-switch input { width: 20px; height: 20px; margin: 0; accent-color: var(--blue); }
-.result-line { display: flex; flex-wrap: wrap; gap: 4px 24px; justify-content: space-between; align-items: baseline; }
+.results { position: relative; }
+.results > .spread-switch { position: absolute; top: 3px; right: 0; }
 .sign button { flex: none; border-radius: 14px; width: 40px; height: 44px; padding: 0; border: 0; background: none; color: var(--blue); }
 .sign button[aria-disabled] { opacity: 0.3; cursor: default; }
 .sign button svg { display: block; margin: 0 auto; transform: rotate(90deg); }
@@ -209,9 +210,22 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; background: var(--sky
 .status-legend dt { justify-self: start; }
 .split { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 24px; align-items: start; }
 .compare { padding: 24px 28px; }
-.compare .difference { display: block; font-size: 15px; color: #a63f0c; }
-.compare .result { font-size: 26px; line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
-.compare .effect { margin-top: 4px; font-size: 18px; font-weight: 600; color: #a63f0c; }
+.compare .difference { display: block; font-size: 15px; font-weight: 600; }
+.compare .result { display: flex; align-items: center; gap: 10px; padding-right: 210px; font-size: 26px; line-height: 1.15; letter-spacing: -0.02em; }
+/* Better, worse or about the same: always with an arrow and in words, never by color alone. */
+.tone { display: inline-flex; align-items: center; gap: 5px; padding: 1px 10px 1px 7px; border-radius: 12px; background: #e6ebf2; color: #34465e; font-size: 15px; font-weight: 600; letter-spacing: 0; white-space: nowrap; }
+.tone svg { flex: none; }
+.tone.better { background: #d8eedf; color: #1d5233; }
+.tone.worse { background: #fbdcd0; color: #7d2a0d; }
+.tone.mixed { background: #fff0c4; color: #5f4300; }
+.result .tone { padding: 7px; border-radius: 50%; }
+.card .outcomes { flex-flow: row wrap; gap: 8px 36px; margin: 12px 0 4px; }
+.card .outcomes > div { display: block; }
+.card .outcomes dt { font-size: 15px; color: var(--muted); }
+.card .outcomes strong { font-size: 24px; line-height: 1.25; letter-spacing: -0.02em; }
+.card .outcomes .note { font-size: 15px; font-weight: 400; color: var(--muted); }
+.card .outcomes .minor strong { font-size: 19px; line-height: 30px; font-weight: 500; }
+.card .outcomes .change { min-height: 26px; }
 .compare table { margin-top: 24px; }
 .compare tbody th { font-weight: 400; white-space: normal; width: 32%; }
 .compare tbody th span { display: block; }
@@ -219,6 +233,8 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; background: var(--sky
 .compare td { white-space: normal; text-wrap: balance; }
 .compare .status-tag { white-space: normal; }
 .compare td:last-child { font-weight: 700; }
+.compare .same :is(th, td) { color: var(--muted); font-weight: 400; }
+.compare .same .status-tag { font-weight: 500; }
 .compare .base { color: var(--blue); font-weight: 600; }
 .compare .variant { color: #a63f0c; font-weight: 600; }
 .adjust { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 18px 36px; }
@@ -339,8 +355,12 @@ nav a:not([aria-current]):active::before, .sign button:not([aria-disabled]):acti
   .adjust-head { gap: 8px; }
   .adjust-head h2 { flex-basis: 100%; }
   .adjust-head > button { flex: 1; }
-  .compare .result { font-size: 21px; }
-  .compare .effect { font-size: 16px; }
+  .compare .result { padding-right: 0; font-size: 21px; }
+  .results > .spread-switch { position: static; margin-bottom: 8px; }
+  .card .outcomes { gap: 10px 22px; }
+  .outcomes .tone { padding: 1px 8px 1px 5px; font-size: 14px; }
+  .card .outcomes strong { font-size: 20px; }
+  .card .outcomes .minor strong { font-size: 17px; }
   .top, #app > main { padding-left: 16px; padding-right: 16px; }
   nav { flex: 1 0 100%; }
   nav a { flex: 1; padding: 0; }
