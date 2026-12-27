@@ -33,6 +33,11 @@ Every push to `main` is checked and then deployed to GitHub Pages (`.github/work
 - In the household view, one person steps in when the other runs out of money (`household.mutualSupport`), and the
   survivor inherits. Neither happens in the view of a single person.
 
+## Marking open points in a plan
+"Annahmen" groups the plan into six categories and counts what deserves a second look. It reads this from the `name` and
+`note` of an entry: "fehlt" or "unbekannt" marks a missing value, "geschätzt", "Schätzung", "Annahme" or "angenommen" an
+estimate. Assumptions with a source are marked once `asOf` is older than a year.
+
 ## Simulation
 - 1,000 random paths of returns and inflation, in a web worker. The result is how often the money lasts, plus percentiles
   per year. `simulation.seed` and `simulation.runs` in the plan change the draws, the same seed gives the same result.
