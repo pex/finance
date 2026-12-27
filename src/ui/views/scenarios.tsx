@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
+import { createDeferred, createMemo, createSignal, For, onCleanup, refresh, Show, untrack } from "solid-js";
 import type { Simulation } from "../../engine/montecarlo.ts";
 import { formatPlan, planSchema, WITHDRAWAL_RULES, type Plan } from "../../schema.ts";
 import { compareYear, yearSign, yearTitle } from "../cards.ts";
@@ -85,8 +85,6 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
 
   // --- State ---------------------------------------------------------------------------
   const [choice, setChoice] = createSignal(NOTHING);
-  /** Raised to run a failed simulation again. */
-  const [attempt, setAttempt] = createSignal(0);
   const scenarioOf = ({ active, adjusted, rule }: Choice, id = "variante", name = "Variante") =>
     M.mergeScenario(plan, active, [
       ...(rule ? [{ target: "household.withdrawal.rule", value: rule }] : []),
@@ -124,29 +122,26 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
       }, rest);
       onCleanup(() => clearTimeout(timer));
     });
-  const simulation = createMemo(() => {
-    const [p, unchanged] = [variant(), same(), attempt()];
+  const job = createMemo(() => {
+    const [of, unchanged] = [variant(), same()];
     let cancel = () => {};
-    let outdated = false;
-    onCleanup(() => {
-      outdated = true;
-      cancel();
+    onCleanup(() => cancel());
+    const result = unchanged ? Promise.resolve(baseSimulation(plan, who)) : whenResting(REST.simulation, () => {
+      const running = simulateVariant(of, view);
+      cancel = running.cancel;
+      return running.result;
     });
-    const show = (result: Simulation) => {
-      if (!outdated) setSimulated({ of: p, unchanged, simulation: result });
-      return result;
-    };
-    if (unchanged) return Promise.resolve(baseSimulation(plan, who)).then(show);
-    return whenResting(REST.simulation, () => {
-      const job = simulateVariant(p, view);
-      cancel = job.cancel;
-      return job.result.then(show);
-    });
-  }, { lazy: true });
-  const planSimulation = createMemo(() => (attempt(), baseSimulation(plan, who)), { lazy: true });
+    return { of, unchanged, result };
+  });
+  const simulation = createMemo(() => job().result, { lazy: true });
+  const planSimulation = createMemo(() => baseSimulation(plan, who), { lazy: true });
+  const retry = () => { refresh(planSimulation); refresh(job); };
   const known = finishedSimulation(plan, who);
   /** The last finished simulation. After a change its band stays, paler, until the next one is done. */
-  const [simulated, setSimulated] = createSignal<{ of: Plan; unchanged: boolean; simulation: Simulation } | null>(known && { of: untrack(variant), unchanged: true, simulation: known });
+  const simulated = createDeferred(() => {
+    const { of, unchanged, result } = job();
+    return result.then((simulation) => ({ of, unchanged, simulation }), () => null);
+  }, { loadingValue: known && { of: untrack(variant), unchanged: true, simulation: known } });
   const isCurrent = () => simulated()?.of === variant();
   const half = createMemo(() => { const s = spreadShown() ? simulated() : null; return s && halfOf(s.simulation); });
   const bands = () => {
@@ -204,7 +199,7 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
   );
   /** Shows "…" after every change until the new result is there. */
   const LaterLine = (props: { name: string; detail?: string; read: () => [base: string, variant: string] }) => (
-    <Waiting on={[variant(), attempt()]} fallback={<Line name={props.name} detail={props.detail} base="…" variant="…" />} failed={<Line name={props.name} detail={props.detail} base="–" variant="–" />}>
+    <Waiting on={variant()} fallback={<Line name={props.name} detail={props.detail} base="…" variant="…" />} failed={<Line name={props.name} detail={props.detail} base="–" variant="–" />}>
       <Line name={props.name} detail={props.detail} base={props.read()[0]} variant={props.read()[1]} />
     </Waiting>
   );
@@ -283,7 +278,7 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
               <SpreadSwitch />
               <div role="status">
                 <Show when={!child} fallback={<Result verdict={compared(null)} />}>
-                  <Waiting on={[variant(), attempt()]} fallback={<Result verdict={compared(null)} />} failed={<Result verdict={compared(null)} failed />}>
+                  <Waiting on={variant()} fallback={<Result verdict={compared(null)} />} failed={<Result verdict={compared(null)} failed />}>
                     <Result verdict={compared({ base: planSimulation(), variant: simulation() })} />
                   </Waiting>
                 </Show>
@@ -366,7 +361,7 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
               </Show>
             </tbody>
           </table>
-          <Waiting fallback="" failed={<SimulationFailed retry={() => setAttempt((n) => n + 1)} />} on={[variant(), attempt()]}>{simulation() && planSimulation() && ""}</Waiting>
+          <Waiting fallback="" failed={<SimulationFailed retry={retry} />} on={variant()}>{simulation() && planSimulation() && ""}</Waiting>
         </section>
       </div>
       {!child && <StatusLegend />}

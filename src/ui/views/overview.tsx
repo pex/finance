@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, Show, untrack } from "solid-js";
+import { createDeferred, createMemo, createSignal, For, refresh, Show, untrack } from "solid-js";
 import { simulationBasis } from "../categories.ts";
 import type { Plan } from "../../schema.ts";
 import type { Simulation } from "../../engine/montecarlo.ts";
@@ -55,16 +55,10 @@ export function Overview({ plan, who, setWho, picked, setPicked }: ViewProps) {
   const equity = plan.assumptions.find((a) => a.id === "return-equity")!.value;
   const persons = plan.persons.filter((p) => who === "all" || p.id === who);
   const grown = child ? M.childAt18(plan, who) : null;
-  /** Raised to run a failed simulation again. */
-  const [attempt, setAttempt] = createSignal(0);
-  /** The curve does not wait for the simulation, its bands appear once this is set. */
-  const [simulated, setSimulated] = createSignal(finishedSimulation(plan, who));
-  const simulation = createMemo(() => {
-    attempt();
-    const result = baseSimulation(plan, who);
-    if (result instanceof Promise) result.then(setSimulated, () => {});
-    return result;
-  });
+  const simulation = createMemo(() => baseSimulation(plan, who));
+  /** The curve does not wait for the simulation, its bands appear once this is there. */
+  const simulated = createDeferred(() => Promise.resolve(baseSimulation(plan, who)).catch(() => null), { loadingValue: finishedSimulation(plan, who) });
+  const retry = () => { refresh(simulation); refresh(simulated); };
 
   // --- The selected year ---------------------------------------------------------------
   const year = createMemo(() => Math.min(last, Math.max(first, picked() ?? M.startYear(plan, who))));
@@ -129,7 +123,7 @@ export function Overview({ plan, who, setWho, picked, setPicked }: ViewProps) {
           <>
             <dl class="figures">
               <For each={keyFigures(plan, who, result)}>{(f) => <div><dt>{f.name}</dt><dd>{f.value}<span>{f.detail}</span></dd></div>}</For>
-              <div><dt>In Simulationen</dt><dd><Waiting fallback="…" failed="–" on={attempt()}>{M.outOf100(simulation())} von 100</Waiting><span>reichen bis zum Ende</span></dd></div>
+              <div><dt>In Simulationen</dt><dd><Waiting fallback="…" failed="–">{M.outOf100(simulation())} von 100</Waiting><span>reichen bis zum Ende</span></dd></div>
             </dl>
             <p class="soft small">„Frühestens“ heißt: Das Ersparte {M.adultsOf(plan).length > 1 ? "des Haushalts reicht bis zum Ende, und die andere Person bleibt beim Plan" : "reicht bis zum Ende"}. <a href="#szenarien">Szenarien vergleichen</a></p>
           </>
@@ -170,8 +164,8 @@ export function Overview({ plan, who, setWho, picked, setPicked }: ViewProps) {
       </section>
 
       <div class="folds">
-        <Fold title="Simulation" fact={!child && <Waiting fallback="…" failed="–" on={attempt()}>{M.outOf100(simulation())} von 100</Waiting>}>
-          <Waiting fallback={<p class="muted">Rechnet zufällige Verläufe durch …</p>} on={attempt()} failed={<SimulationFailed retry={() => setAttempt((n) => n + 1)} />}>
+        <Fold title="Simulation" fact={!child && <Waiting fallback="…" failed="–">{M.outOf100(simulation())} von 100</Waiting>}>
+          <Waiting fallback={<p class="muted">Rechnet zufällige Verläufe durch …</p>} failed={<SimulationFailed retry={retry} />}>
             <Safety plan={plan} who={who} simulation={simulation()} horizon={horizon} grownIn={grown?.year} />
           </Waiting>
           {!child && <p>Ohne Schwankungen, aber mit {pct(equity - BAND)} statt {pct(equity)} Aktienrendite reicht es{M.reachPhrase(plan, who, M.metrics(lowPlan, view))}.</p>}
