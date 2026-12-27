@@ -1,10 +1,11 @@
 import { earliestRetirementAge, HOUSEHOLD, metrics, project, type Metrics, type Row, type View } from "../engine/index.ts";
 import { loanYear, type LoanState } from "../engine/loans/schedule.ts";
-import { ageAtYearEnd, monthAfterAge, resolveMoment } from "../engine/time.ts";
+import { ageAtYearEnd, monthAfterAge } from "../engine/time.ts";
 import { applyScenarios } from "../scenario.ts";
 import { euro, thousands } from "./format.ts";
+import { eventYear } from "./moves.ts";
 import type { Simulation } from "../engine/montecarlo.ts";
-import type { Adult, Plan, PositionOf, Scenario, Shares } from "../schema.ts";
+import type { Adult, Plan, PlanEvent, PositionOf, Scenario, Shares } from "../schema.ts";
 
 export const adultsOf = (plan: Plan) => plan.persons.filter((p): p is Adult => p.role === "adult");
 export const childrenOf = (plan: Plan) => plan.persons.filter((p) => p.role === "child");
@@ -264,6 +265,10 @@ export function slug(name: string, taken: readonly string[]): string {
 export interface Milestone {
   name: string;
   year: number;
+  /** Path in the plan of what can be moved, such as persons.kim or events.roof. */
+  id?: string;
+  /** The year before the user moved it. */
+  planned?: number;
 }
 const within = (plan: Plan, endYear: number) => (list: Milestone[]) =>
   list.filter((m) => m.year >= plan.household.firstYear && m.year <= endYear).sort((a, b) => a.year - b.year);
@@ -276,7 +281,7 @@ export function timelineEvents(plan: Plan, who: string, endYear: number, peak: n
   const { defaultSplit, firstYear } = plan.household;
   const list: Milestone[] = [{ name: "Heute", year: firstYear }];
   for (const c of childrenOf(plan)) if (who === "all" || who === c.id) list.push({ name: `${c.name} wird 18`, year: Number(c.birthMonth.slice(0, 4)) + 18 });
-  for (const p of adultsOf(plan)) if (who === "all" || who === p.id) list.push({ name: `Rente ${p.name}`, year: retirementYear(p) });
+  for (const p of adultsOf(plan)) if (who === "all" || who === p.id) list.push({ id: `persons.${p.id}`, name: `Rente ${p.name}`, year: retirementYear(p) });
   if (!isChild(plan, who)) list.push(...payments());
   list.push({ name: "Ende", year: endYear });
   return within(plan, endYear)(list);
@@ -285,12 +290,8 @@ export function timelineEvents(plan: Plan, who: string, endYear: number, peak: n
     const share = (shares: Shares) => (who === "all" ? 1 : shares.find((s) => s.person === who)?.share ?? 0);
     const visible = (amount: number) => amount > 0 && amount >= peak * VISIBLE_SHARE;
     const events = plan.events.flatMap((e) => {
-      if (e.type === "sale") {
-        const position = plan.positions.find((p) => p.id === e.position)!;
-        return share(position.owners) > 0 ? { name: `Verkauf ${position.name}`, year: e.year } : [];
-      }
-      if (e.type !== "oneOff" || !visible(e.amount * share(e.split ?? defaultSplit))) return [];
-      return { name: e.name, year: Math.floor(resolveMoment(e.when, plan.persons) / 12) };
+      const name = eventName(e);
+      return name === null ? [] : { id: `events.${e.id}`, name, year: eventYear(e, plan.persons) };
     });
     const loans = plan.positions.flatMap((p) => {
       if (p.kind !== "loan" || !p.maturity) return [];
@@ -298,6 +299,19 @@ export function timelineEvents(plan: Plan, who: string, endYear: number, peak: n
       return visible(finalPayment(plan, p, year) * share(p.split ?? defaultSplit)) ? { name: `${p.name} wird fällig`, year } : [];
     });
     return [...events, ...loans];
+
+    function eventName(e: PlanEvent): string | null {
+      switch (e.type) {
+        case "sale": {
+          const position = plan.positions.find((p) => p.id === e.position)!;
+          return share(position.owners) > 0 ? `Verkauf ${position.name}` : null;
+        }
+        case "oneOff": return visible(e.amount * share(e.split ?? defaultSplit)) ? e.name : null;
+        case "incomeLoss": return who === "all" || who === e.person ? `Ausfall ${personName(plan, e.person)}` : null;
+        case "marriage": return "Heirat";
+        case "inflationShock": return "Hohe Inflation";
+      }
+    }
   }
 }
 

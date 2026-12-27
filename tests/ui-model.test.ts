@@ -104,9 +104,9 @@ it("marks only payments that show in the curve", () => {
   const events = [{ type: "oneOff", id: "roof", name: "Dach", direction: "expense", amount: 20_000, when: "2028-05", split: own("b") }];
   const marked = (who: string, extra: object = {}, peak = 100_000) =>
     timelineEvents(flatPlan({ positions: [loan(extra)], events }), who, 2060, peak).filter((e) => !/^(Heute|Ende|Rente .)$/.test(e.name));
-  expect(marked("all")).toEqual([{ name: "Dach", year: 2028 }, { name: "Darlehen wird fällig", year: 2030 }]);
+  expect(marked("all")).toEqual([{ id: "events.roof", name: "Dach", year: 2028 }, { name: "Darlehen wird fällig", year: 2030 }]);
   // 1 % of the peak: 20,000 for the roof still counts, the rest of the loan does not.
-  expect(marked("all", {}, 2_000_000)).toEqual([{ name: "Dach", year: 2028 }]);
+  expect(marked("all", {}, 2_000_000)).toEqual([{ id: "events.roof", name: "Dach", year: 2028 }]);
   expect(marked("all", {}, 2_000_001)).toEqual([]);
   expect(marked("a").map((e) => e.year)).toEqual([2030]);
   expect(marked("b").map((e) => e.year)).toEqual([2028]);

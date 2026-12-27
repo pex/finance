@@ -115,6 +115,15 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; background: var(--sky
 .names button { position: absolute; height: 32px; padding: 0; border: 0; background: var(--sky); color: var(--blue); font-size: 16px; font-weight: 600; white-space: nowrap; }
 .card .names button { background: #fff; }
 .names button[aria-current] { color: var(--ink); font-weight: 700; }
+.pins { position: relative; height: 14px; }
+/* Only the handle takes the pointer, so sliders can lie on top of each other. The dot hangs below the line and stays clear of the handle for the year. */
+.pin { appearance: none; position: absolute; top: -12px; left: -16px; width: calc(100% + 32px); height: 32px; margin: 0; background: transparent; pointer-events: none; --pin: var(--blue); }
+.pin.moved { --pin: #a63f0c; }
+.pin.front { z-index: 1; }
+.pin::-webkit-slider-runnable-track { height: 32px; }
+.pin::-webkit-slider-thumb { appearance: none; width: 32px; height: 32px; border: 0; pointer-events: auto; cursor: ew-resize; touch-action: pan-y; background: radial-gradient(circle at 50% 18px, var(--pin) 6px, #fff 6.5px 8px, var(--halo, transparent) 8.5px 12px, transparent 12.5px), linear-gradient(var(--pin), var(--pin)) 50% 0 / 2px 18px no-repeat; }
+.pin::-moz-range-thumb { width: 32px; height: 32px; border: 0; pointer-events: auto; cursor: ew-resize; touch-action: pan-y; background: radial-gradient(circle at 50% 18px, var(--pin) 6px, #fff 6.5px 8px, var(--halo, transparent) 8.5px 12px, transparent 12.5px), linear-gradient(var(--pin), var(--pin)) 50% 0 / 2px 18px no-repeat; }
+.steps strong small { display: block; font-size: 14px; font-weight: 400; color: var(--muted); }
 .steps { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: center; min-height: 44px; line-height: 1.25; }
 .steps strong { text-align: center; font-weight: 600; }
 .steps > :last-child { text-align: right; }
@@ -306,7 +315,7 @@ h3 { margin: 0; font-size: 16px; font-weight: 600; color: var(--blue); }
   .preset[aria-pressed="true"]:hover { border-color: #b57b00; background: #fff0c4; }
   .keep:hover input, .spread-switch:hover input { border-radius: 4px; box-shadow: 0 0 0 4px #1558b040; }
   .control input:hover { accent-color: var(--deep); }
-  .years:hover { --halo: #1558b04d; }
+  .years:hover, .pin:hover { --halo: #1558b04d; }
   .sankey a:hover .stream { opacity: 0.6; }
 }
 p a:active, .licenses:active, .brand a:active, .who:active, .jump:active, .names button:not([aria-current]):active { color: #092c5c; }
@@ -315,10 +324,10 @@ nav a:not([aria-current]):active::before, .sign button:not([aria-disabled]):acti
 .button.primary:active { background: #092c5c; }
 .preset[aria-pressed="true"]:active { background: #ffe08f; }
 .keep:active input, .spread-switch:active input { border-radius: 4px; box-shadow: 0 0 0 4px #1558b080; }
-.years:active { --halo: #1558b080; cursor: grabbing; }
+.years:active, .pin:active { --halo: #1558b080; cursor: grabbing; }
 .sankey a:active .stream { opacity: 0.75; }
 /* A frame around the whole slider would run through the names of the events. */
-.years:focus-visible { --halo: var(--blue); outline: none; }
+.years:focus-visible, .pin:focus-visible { --halo: var(--blue); outline: none; }
 
 @media (min-width: 1181px) {
   .adjust { grid-template-columns: repeat(3, minmax(0, 1fr)); }

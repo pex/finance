@@ -6,6 +6,7 @@ import { euro, pct, thousands } from "../format.ts";
 import { RULE_LABELS } from "../labels.ts";
 import type { ViewProps } from "../main.tsx";
 import * as M from "../model.ts";
+import { ageInYear, moveEvents, plannedYear, type Moves } from "../moves.ts";
 import { SimulationFailed, Waiting } from "../parts.tsx";
 import { baseSimulation, finishedSimulation, halfOf, roughPeak, simulateVariant } from "../simulation.ts";
 import { byTopic, compare, hasRule, type Odds, type Verdict } from "../scenarios.ts";
@@ -33,8 +34,12 @@ interface Choice {
   active: string[];
   adjusted: Record<string, number>;
   rule: Rule | null;
+  moves: Moves;
 }
-const NOTHING: Choice = { active: [], adjusted: {}, rule: null };
+const NOTHING: Choice = { active: [], adjusted: {}, rule: null, moves: {} };
+
+/** The ages to choose from. */
+const RETIREMENT = { min: 50, max: 75 };
 
 /** Both run the plan many times, so they wait until the slider rests. The search blocks the page, so it waits longer. */
 const REST = { simulation: 80, earliest: 250 };
@@ -60,7 +65,7 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
   const realReturn = plan.assumptions.find((a) => a.id === "return-equity")!.basis === "real";
   const sliders: Slider[] = [
     ...(child ? [] : adults.map((a): Slider => ({
-      key: `retire-${a.id}`, name: `Rentenalter ${a.name}`, min: 50, max: 75, step: 1,
+      key: `retire-${a.id}`, name: `Rentenalter ${a.name}`, ...RETIREMENT, step: 1,
       read: (p) => M.adultsOf(p).find((x) => x.id === a.id)!.retirementAge,
       text: (v) => v.toLocaleString("de-DE"),
       overrides: (value) => [{ target: `persons.${a.id}.retirementAge`, value }],
@@ -85,12 +90,12 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
 
   // --- State ---------------------------------------------------------------------------
   const [choice, setChoice] = createSignal(NOTHING);
-  const scenarioOf = ({ active, adjusted, rule }: Choice, id = "variante", name = "Variante") =>
-    M.mergeScenario(plan, active, [
+  const scenarioOf = ({ active, adjusted, rule, moves }: Choice, id = "variante", name = "Variante") =>
+    moveEvents(plan, M.mergeScenario(plan, active, [
       ...(rule ? [{ target: "household.withdrawal.rule", value: rule }] : []),
       ...sliders.flatMap((s) => (s.key in adjusted ? s.overrides(adjusted[s.key]!) : [])),
-    ], id, name, scope);
-  const isUnchanged = (c: Choice) => c.active.length === 0 && Object.keys(c.adjusted).length === 0 && c.rule === null;
+    ], id, name, scope), moves);
+  const isUnchanged = (c: Choice) => c.active.length === 0 && Object.keys(c.adjusted).length === 0 && c.rule === null && Object.keys(c.moves).length === 0;
 
   const same = createMemo(() => isUnchanged(choice()));
   const variant = createMemo(() => M.applyScenario(plan, scenarioOf(choice())));
@@ -105,10 +110,28 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
   const baseRow = createMemo(() => base.find((r) => r.year === year()));
   const variantRow = createMemo(() => rows().find((r) => r.year === year()));
   const bothRows = createMemo(() => { const [a, b] = [baseRow(), variantRow()]; return a && b ? { a, b } : null; });
+  /** The plan decides which payments are large enough, so that none disappears while it is moved. */
+  const peak = Math.max(...base.map((r) => M.curveValue(r, child)));
   const events = createMemo(() => [
-    ...M.timelineEvents(variant(), who, rows().at(-1)!.year, Math.max(...rows().map((r) => M.curveValue(r, child)))),
+    ...M.timelineEvents(variant(), who, rows().at(-1)!.year, peak).map((e) => ({ ...e, planned: e.id === undefined ? undefined : plannedYear(plan, choice().active, e.id) })),
     ...(child ? [] : M.statusEvents(m())),
   ]);
+
+  const move = (id: string, to: number) => {
+    const [kind, key] = [id.slice(0, id.indexOf(".")), id.slice(id.indexOf(".") + 1)];
+    const wanted = Math.min(rows().at(-1)!.year, Math.max(base[0]!.year, to));
+    if (kind === "events") {
+      setChoice((c) => {
+        const { [key]: _, ...others } = c.moves;
+        return { ...c, moves: wanted === plannedYear(plan, c.active, id) ? others : { ...others, [key]: wanted } };
+      });
+      return wanted;
+    }
+    const adult = adults.find((a) => a.id === key)!;
+    const age = ageInYear(adult, wanted, RETIREMENT.min, RETIREMENT.max);
+    setChoice((c) => ({ ...c, adjusted: { ...c.adjusted, [`retire-${key}`]: age } }));
+    return M.retirementYear(adult, age);
+  };
 
   // --- Calculations that take a while ----------------------------------------------------
   const whenResting = <T,>(rest: number, run: () => T | Promise<T>): Promise<T> =>
@@ -251,7 +274,7 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
       <section class="hero workbench" aria-label="Szenarien">
         <div class="choices">
           <h1>Was wäre, wenn …</h1>
-          <p class="soft">Gerechnet {who === "all" ? "für den ganzen Haushalt" : `nur für ${M.personName(plan, who)}`}. Vorlagen lassen sich kombinieren.</p>
+          <p class="soft">Gerechnet {who === "all" ? "für den ganzen Haushalt" : `nur für ${M.personName(plan, who)}`}. Vorlagen lassen sich kombinieren{child ? "" : ", Ereignisse unter der Kurve verschieben"}.</p>
           <div class="topics">
             <For each={byTopic(plan, presets)}>
               {(group) => (
@@ -284,7 +307,7 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
                 </Show>
               </div>
             </div>
-            <YearChart label={description()} line={base.map(value)} variant={same() ? undefined : rows().map(value)} bands={bands()} reserve={reserve()} height={200} compact
+            <YearChart label={description()} line={base.map(value)} variant={same() ? undefined : rows().map(value)} bands={bands()} reserve={reserve()} height={child ? 200 : 186} compact onMove={move}
               year={year()} sign={yearSign(variant(), who, baseRow(), same() ? undefined : { variant: variantRow() }, range())} events={events()} onYear={setPicked} />
           </section>
           <section class="card compare" aria-labelledby="adjust-title">
