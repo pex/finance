@@ -2,7 +2,7 @@ import { earliestRetirementAge, HOUSEHOLD, metrics, project, type Metrics, type 
 import { loanYear, type LoanState } from "../engine/loans/schedule.ts";
 import { ageAtYearEnd, monthAfterAge, resolveMoment } from "../engine/time.ts";
 import { applyScenarios } from "../scenario.ts";
-import { thousands } from "./format.ts";
+import { euro, thousands } from "./format.ts";
 import type { Adult, Plan, PositionOf, Scenario, Shares } from "../schema.ts";
 
 export const adultsOf = (plan: Plan) => plan.persons.filter((p): p is Adult => p.role === "adult");
@@ -16,11 +16,10 @@ export const isChild = (plan: Plan, who: string) => childrenOf(plan).some((c) =>
 /** The stock shown by the curve: a child's own depot, otherwise what may cover retirement. */
 export const curveValue = (row: Row, child: boolean) => (child ? row.liquid + row.reserved : row.liquid);
 
-/** A point in time by age, with the year in brackets. The household names every adult still alive then. */
+/** A point in time by age. The household names every adult still alive then. */
 function untilAge(plan: Plan, who: string, year: number): string {
   const person = adultsOf(plan).find((p) => p.id === who);
-  if (person) return `bis zum Alter von ${ageAtYearEnd(person, year)} (${year})`;
-  return `bis ${agesAt(plan, year)} ist (${year})`;
+  return person ? `bis zum Alter von ${ageAtYearEnd(person, year)}` : `bis ${agesAt(plan, year)} ist`;
 }
 
 function agesAt(plan: Plan, year: number): string {
@@ -32,8 +31,6 @@ function agesAt(plan: Plan, year: number): string {
   return names.join(" und ");
 }
 
-const reach = (m: Metrics): [number, string] => (m.lastsUntil === null ? [m.endYear, "mindestens"] : [m.lastsUntil, ""]);
-
 export type Status = "lasts" | "tight" | "runsOut";
 export const statusOf = (m: Metrics): Status => (m.lastsUntil !== null ? "runsOut" : m.tightFrom !== null ? "tight" : "lasts");
 
@@ -41,7 +38,7 @@ export const statusOf = (m: Metrics): Status => (m.lastsUntil !== null ? "runsOu
 export function statusDetail(plan: Plan, who: string, m: Metrics): string {
   const status = statusOf(m);
   if (status === "lasts") return "Bis zum Ende des Plans";
-  if (status === "runsOut") return m.lastsUntil! < plan.household.firstYear ? `Reicht schon ${plan.household.firstYear} nicht` : `Reicht${reachEnding(plan, who, m.lastsUntil!)}`;
+  if (status === "runsOut") return m.lastsUntil! < plan.household.firstYear ? `Reicht schon ${plan.household.firstYear} nicht` : `Reicht${reachEnding(plan, who, m.lastsUntil!)} (${m.lastsUntil})`;
   const person = adultsOf(plan).find((p) => p.id === who);
   return `Ab ${person ? `dem Alter von ${ageAtYearEnd(person, m.tightFrom!)}` : agesAt(plan, m.tightFrom!)} (${m.tightFrom})`;
 }
@@ -49,25 +46,85 @@ export function statusDetail(plan: Plan, who: string, m: Metrics): string {
 /** Points on the curve where the money gets tight and where it is gone. */
 export const statusEvents = (m: Metrics): Milestone[] => [
   ...(m.tightFrom !== null && m.tightFrom !== (m.lastsUntil ?? Infinity) + 1 ? [{ name: "Wird knapp", year: m.tightFrom }] : []),
-  ...(m.lastsUntil !== null ? [{ name: "Geld aufgebraucht", year: m.lastsUntil + 1 }] : []),
+  ...(m.lastsUntil !== null ? [{ name: "Erspartes aufgebraucht", year: m.lastsUntil + 1 }] : []),
 ];
 
-/** How long the money lasts, for table cells and buttons. */
-export function reachText(plan: Plan, who: string, m: Metrics): string {
-  const [year, qualifier] = reach(m);
-  return `${qualifier} ${untilAge(plan, who, year)}`.trim();
+const genitive = (name: string) => (/[sßxz]$/i.test(name) ? `${name}’` : `${name}s`);
+
+/** "Erspartes" means accounts and depots that cover retirement, neither pensions nor the house or company. */
+export function savingsOf(plan: Plan, who: string): string {
+  const adults = adultsOf(plan);
+  const owner = adults.find((p) => p.id === who) ?? (adults.length === 1 ? adults[0] : undefined);
+  return `${owner ? genitive(owner.name) : "euer"} Erspartes`;
 }
 
-/** Continues a phrase such as "Das Geld reicht". The household form is a clause, so it needs a comma. */
+/** Continues a phrase such as "Es reicht". The household form is a clause, so it needs a comma. */
 export function reachEnding(plan: Plan, who: string, year: number, qualifier = ""): string {
   const clause = !adultsOf(plan).some((p) => p.id === who);
   return `${qualifier && ` ${qualifier}`}${clause ? "," : ""} ${untilAge(plan, who, year)}`;
 }
 
-export function reachSentence(plan: Plan, who: string, m: Metrics, prefix: string): string {
+/** How long the savings last, to continue a phrase such as "Es reicht". */
+export function reachPhrase(plan: Plan, who: string, m: Metrics): string {
   const { firstYear } = plan.household;
-  const missing = m.lastsUntil !== null && m.lastsUntil < firstYear;
-  return `${prefix}${missing ? ` schon ${firstYear} nicht` : reachEnding(plan, who, ...reach(m))}`;
+  if (m.lastsUntil === null) return " bis zum Ende des Plans";
+  return m.lastsUntil < firstYear ? ` schon ${firstYear} nicht` : reachEnding(plan, who, m.lastsUntil);
+}
+
+export function reachSentence(plan: Plan, who: string, m: Metrics): string {
+  const savings = savingsOf(plan, who);
+  return `${savings[0]!.toUpperCase()}${savings.slice(1)} reicht${reachPhrase(plan, who, m)}.`;
+}
+
+/** How long the savings last, for table cells. */
+export function reachText(plan: Plan, who: string, m: Metrics): string {
+  if (m.lastsUntil === null) return `bis zum Ende des Plans (${m.endYear})`;
+  return m.lastsUntil < plan.household.firstYear ? reachPhrase(plan, who, m).trim() : `${untilAge(plan, who, m.lastsUntil)} (${m.lastsUntil})`;
+}
+
+/** What is missing each month once the savings are gone. Empty where no lasting gap follows. */
+export function laterText(m: Metrics): string {
+  if (m.laterShortfall === null) return "";
+  const step = m.laterShortfall < 500 ? 10 : 50;
+  const amount = Math.round(m.laterShortfall / step) * step;
+  return amount > 0 ? `Danach fehlen rund ${euro(amount)} im Monat.` : "";
+}
+
+/** What the headline leaves open: when the plan ends, or what happens after the savings are gone. */
+export function reachDetail(plan: Plan, who: string, m: Metrics, rows: Row[]): string {
+  const person = adultsOf(plan).find((p) => p.id === who);
+  if (m.lastsUntil === null) {
+    if (person) return `Gerechnet bis zum Alter von ${person.planningAge} (${m.endYear}).`;
+    const adults = adultsOf(plan);
+    const same = adults.length > 1 && adults.every((p) => p.planningAge === adults[0]!.planningAge);
+    return `Gerechnet, ${same ? `bis ihr beide ${adults[0]!.planningAge} seid` : untilAge(plan, who, m.endYear)} (${m.endYear}).`;
+  }
+  return [
+    m.lastsUntil >= plan.household.firstYear && `Das ist ${m.lastsUntil}.`,
+    laterText(m),
+    person && m.pensionsContinue && "Die Renten laufen weiter.",
+    person && notCounted(plan, person, rows),
+  ].filter(Boolean).join(" ");
+}
+
+/** What a single person's view leaves out: the partner's money and anything never sold. */
+function notCounted(plan: Plan, person: Adult, rows: Row[]): string {
+  const end = rows.at(-1);
+  const partners = adultsOf(plan).filter((p) => p.id !== person.id).map((p) => `${genitive(p.name)} Geld`);
+  // The partner comes last, otherwise "Kims Geld und Haus" would read as if the house were Kim's.
+  const parts = [...(end && end.property > 1 ? ["Haus"] : []), ...(end && end.business > 1 ? ["Firma"] : []), ...partners];
+  if (parts.length === 0) return "";
+  const list = parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(", ")} und ${parts.at(-1)}`;
+  return `${list} ${parts.length === 1 ? "ist" : "sind"} nicht eingerechnet.`;
+}
+
+/** Shown in a single person's view when the couple's savings last longer than this person's own. */
+export function togetherText(plan: Plan, who: string, m: Metrics): string | null {
+  const partner = adultsOf(plan).find((p) => p.id !== who);
+  if (!partner || !adultsOf(plan).some((p) => p.id === who) || m.lastsUntil === null) return null;
+  const together = metrics(plan);
+  if ((together.lastsUntil ?? Infinity) <= m.lastsUntil) return null;
+  return `Zusammen mit ${partner.name} reicht es${reachPhrase(plan, "all", together)}`;
 }
 
 export function withEquityReturn(plan: Plan, delta: number): Plan {

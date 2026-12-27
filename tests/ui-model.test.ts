@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { applyScenario, curveEvents, inheritanceNote, isStale, mergeScenario, metrics, milestones, planDeviation, project, reachSentence, reachText, slug, statusDetail, statusEvents, statusOf, toggleScenario } from "../src/ui/model.ts";
+import { applyScenario, curveEvents, inheritanceNote, isStale, mergeScenario, metrics, milestones, planDeviation, project, reachDetail, reachSentence, reachText, savingsOf, slug, statusDetail, statusEvents, statusOf, togetherText, toggleScenario } from "../src/ui/model.ts";
+import type { Metrics } from "../src/engine/index.ts";
 import { planSchema } from "../src/schema.ts";
 import { account, example, expense, flatPlan, own } from "./helpers.ts";
 
@@ -47,17 +48,55 @@ it("lists events in order and detects outdated assumptions", () => {
   expect(isStale("2026-01-01", new Date("2026-12-27"))).toBe(false);
 });
 
-it("says by age how long the money lasts", () => {
+it("says by age how long the savings last", () => {
   const plan = flatPlan({ b: { birthMonth: "1985-01" } });
-  const metrics = (lastsUntil: number | null) => ({ assetsAtRetirement: null, monthlyGap: null, retirementYear: null, lastsUntil, endYear: 2065, tightFrom: null, leanest: null });
-  const sentence = (who: string, lastsUntil: number | null) => reachSentence(plan, who, metrics(lastsUntil), "Das Geld reicht");
-  expect(sentence("all", 2050)).toBe("Das Geld reicht, bis A 70 und B 65 ist (2050)");
-  expect(sentence("b", 2050)).toBe("Das Geld reicht bis zum Alter von 65 (2050)");
+  const metrics = (lastsUntil: number | null): Metrics => ({ assetsAtRetirement: null, monthlyGap: null, retirementYear: null, lastsUntil, endYear: 2065, laterShortfall: null, pensionsContinue: false, tightFrom: null, leanest: null });
+  const sentence = (who: string, lastsUntil: number | null) => reachSentence(plan, who, metrics(lastsUntil));
+  expect(sentence("all", 2050)).toBe("Euer Erspartes reicht, bis A 70 und B 65 ist.");
+  expect(sentence("b", 2050)).toBe("Bs Erspartes reicht bis zum Alter von 65.");
   // A reaches the planning age in 2060, only B is left afterwards.
-  expect(sentence("all", 2062)).toBe("Das Geld reicht, bis B 77 ist (2062)");
-  expect(sentence("all", null)).toBe("Das Geld reicht mindestens, bis A 80 und B 80 ist (2065)");
-  expect(sentence("all", 2026)).toBe("Das Geld reicht schon 2027 nicht");
-  expect(reachText(plan, "all", metrics(null))).toBe("mindestens bis A 80 und B 80 ist (2065)");
+  expect(sentence("all", 2062)).toBe("Euer Erspartes reicht, bis B 77 ist.");
+  expect(sentence("all", null)).toBe("Euer Erspartes reicht bis zum Ende des Plans.");
+  expect(sentence("all", 2026)).toBe("Euer Erspartes reicht schon 2027 nicht.");
+  expect(reachText(plan, "all", metrics(2050))).toBe("bis A 70 und B 65 ist (2050)");
+  expect(reachText(plan, "all", metrics(null))).toBe("bis zum Ende des Plans (2065)");
+  expect(reachDetail(plan, "all", metrics(null), [])).toBe("Gerechnet, bis ihr beide 80 seid (2065).");
+  expect(reachDetail(plan, "a", metrics(null), [])).toBe("Gerechnet bis zum Alter von 80 (2065).");
+});
+
+it("uses an apostrophe after names that end in an s sound", () => {
+  const named = (name: string) => savingsOf(flatPlan({ b: null, a: { name } }), "all");
+  expect(named("Kim")).toBe("Kims Erspartes");
+  expect(named("Alex")).toBe("Alex’ Erspartes");
+});
+
+it("says what happens after the savings are gone", () => {
+  const parts = {
+    positions: [
+      account("cash-a", own("a"), 60_000), account("cash-b", own("b"), 500_000),
+      { kind: "property", id: "home", name: "Haus", owners: own("a"), value: 300_000, ownerOccupied: true, acquisitionCost: 300_000, purchaseMonth: "2010-01" },
+    ],
+    cashflows: [expense("x", 1_000, { split: own("a") })],
+  };
+  const detail = (extra: object = {}) => {
+    const plan = flatPlan({ ...parts, ...extra });
+    const m = metrics(plan, { type: "person", id: "a" });
+    return { plan, m, text: reachDetail(plan, "a", m, project(plan, { type: "person", id: "a" })) };
+  };
+  const { plan, m, text } = detail();
+  // No pension, so nothing is said about it.
+  expect(m.pensionsContinue).toBe(false);
+  expect(text).toMatch(/^Das ist \d{4}\. Danach fehlen rund [\d.]+\s€ im Monat\. Haus und Bs Geld sind nicht eingerechnet\.$/);
+  expect(togetherText(plan, "a", m)).toBe("Zusammen mit B reicht es bis zum Ende des Plans");
+  expect(togetherText(plan, "all", metrics(plan))).toBeNull();
+  const pension = { kind: "statutoryPension", id: "drv", name: "DRV", owners: own("a"), expectedMonthlyAmount: 600, earnedMonthlyAmount: 600, disabilityMonthlyAmount: 0 };
+  const retired = detail({ a: { birthMonth: "1955-01", planningAge: 90 }, positions: [...parts.positions.slice(0, 2), pension] });
+  expect(retired.text).toMatch(/Danach fehlen rund [\d.]+\s€ im Monat\. Die Renten laufen weiter\. Bs Geld ist nicht eingerechnet\.$/);
+  // A single expensive year is no lasting gap.
+  const once = detail({ cashflows: [], events: [{ type: "oneOff", id: "roof", name: "Dach", direction: "expense", amount: 90_000, when: "2030-05", split: own("a") }] });
+  expect(once.m.lastsUntil).toBe(2029);
+  expect(once.m.laterShortfall).toBeNull();
+  expect(once.text).toBe("Das ist 2029. Haus und Bs Geld sind nicht eingerechnet.");
 });
 
 it("marks events that change the curve", () => {

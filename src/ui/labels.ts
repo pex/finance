@@ -47,8 +47,8 @@ export const SURPLUS_LABELS: Record<Plan["household"]["surplusTo"], string> = {
 };
 
 export const STATUS_LABELS: Record<Status, { name: string; explanation: string }> = {
-  lasts: { name: "Trägt", explanation: "Das Geld reicht bis zum Ende des Plans, mit Reserve." },
-  tight: { name: "Wird knapp", explanation: `Das Geld reicht, aber Konten und Depots decken im Ruhestand irgendwann weniger als ${TIGHT_YEARS} weitere Jahre.` },
+  lasts: { name: "Trägt", explanation: `Das Ersparte reicht. Im Ruhestand decken Konten und Depots immer mindestens ${TIGHT_YEARS} weitere Jahre.` },
+  tight: { name: "Wird knapp", explanation: `Das Ersparte reicht, aber Konten und Depots decken im Ruhestand irgendwann weniger als ${TIGHT_YEARS} weitere Jahre.` },
   runsOut: { name: "Geht aus", explanation: "Konten und Depots sind vor dem Ende des Plans aufgebraucht." },
 };
 
@@ -60,7 +60,7 @@ export const SIMPLIFICATIONS = [
   "Jede Person spart nur, was nach ihren eigenen Ausgaben übrig bleibt, höchstens die geplanten Sparraten.",
   "Entnommen wird erst vom Konto, dann aus den Depots. Haus und Firma zählen nur nach einem Verkauf.",
   "Eine Entnahmeregel gilt ab dem ersten vollen Jahr, in dem alle Erwachsenen in Rente sind, und zählt nach Steuern auf Verkäufe. Einmalige Zahlungen kommen zusätzlich aus dem Vermögen.",
-  "Entnahmeregeln kürzen den Alltag nur bis zum Mindestbedarf. Mit einer Regel heißt „das Geld reicht“, dass dieser Mindestbedarf gedeckt ist.",
+  "Entnahmeregeln kürzen den Alltag nur bis zum Mindestbedarf. Mit einer Regel heißt „das Ersparte reicht“, dass dieser Mindestbedarf gedeckt ist.",
   "Einmalige Einnahmen sind steuerfrei, außer sie sind im Plan als Gehalt gekennzeichnet, etwa eine Tantieme.",
   "Gesetzliche Rente ab 63 mit Abschlägen, ohne Prüfung der Wartezeit.",
   "Das Erbe geht ganz an die überlebende Person, die Kinder erben nicht.",

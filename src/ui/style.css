@@ -42,6 +42,7 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; background: var(--sky
 .file { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .jumps { display: flex; flex-wrap: wrap; gap: 0 20px; align-items: center; }
 .jump { min-height: 44px; padding: 0; border: 0; background: none; color: var(--blue); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.hero > .jump { text-align: left; }
 .jump[aria-current] { color: var(--ink); text-decoration: none; }
 .happening { min-height: 1.55em; font-weight: 600; }
 
