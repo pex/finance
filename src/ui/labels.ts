@@ -46,6 +46,7 @@ export const SIMPLIFICATIONS = [
   "Entnommen wird erst vom Konto, dann aus den Depots. Haus und Firma zählen nur nach einem Verkauf.",
   "Eine Entnahmeregel gilt ab dem ersten vollen Jahr, in dem alle Erwachsenen in Rente sind, und zählt nach Steuern auf Verkäufe. Einmalige Zahlungen kommen zusätzlich aus dem Vermögen.",
   "Entnahmeregeln kürzen den Alltag nur bis zum Mindestbedarf. Mit einer Regel heißt „das Geld reicht“, dass dieser Mindestbedarf gedeckt ist.",
+  "Einmalige Einnahmen sind steuerfrei, außer sie sind im Plan als Gehalt gekennzeichnet, etwa eine Tantieme.",
   "Gesetzliche Rente ab 63 mit Abschlägen, ohne Prüfung der Wartezeit.",
   "Das Erbe geht ganz an die überlebende Person, die Kinder erben nicht.",
 ];

@@ -594,6 +594,7 @@
       "id": "leisure",
       "name": "Freizeit und Urlaub",
       "monthlyAmount": 1100,
+      "note": "Geschätzt, einschließlich einer großen Reise im Jahr",
       "retirementShare": 1
     },
     {
@@ -829,6 +830,29 @@
         }
       ],
       "events": []
+    },
+    {
+      "id": "bonus-kim",
+      "name": "Tantieme von 15.000 € für Kim",
+      "scope": "kim",
+      "overrides": [],
+      "events": [
+        {
+          "type": "oneOff",
+          "id": "bonus",
+          "name": "Tantieme Kim",
+          "direction": "income",
+          "amount": 15000,
+          "when": "2028-06",
+          "split": [
+            {
+              "person": "kim",
+              "share": 1
+            }
+          ],
+          "taxedAs": "employment"
+        }
+      ]
     }
   ]
 }

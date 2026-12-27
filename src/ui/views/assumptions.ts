@@ -51,9 +51,9 @@ export function assumptionsView({ plan, who }: Context): Node[] {
     .filter((p) => who === "all" || p.id === who)
     .flatMap((p): Line[] =>
       p.role === "child"
-        ? [{ name: p.name, detail: "Kind", value: `geboren ${month(p.birthMonth)}` }]
+        ? [{ name: p.name, detail: ["Kind", p.note].filter(Boolean).join(" · "), value: `geboren ${month(p.birthMonth)}` }]
         : [
-            { name: `Rentenbeginn ${p.name}`, detail: `geboren ${month(p.birthMonth)}`, value: `${M.retirementYear(p)}, mit ${p.retirementAge.toLocaleString("de-DE")}` },
+            { name: `Rentenbeginn ${p.name}`, detail: [`geboren ${month(p.birthMonth)}`, p.note].filter(Boolean).join(" · "), value: `${M.retirementYear(p)}, mit ${p.retirementAge.toLocaleString("de-DE")}` },
             { name: `Lebensdauer ${p.name}`, detail: "bis dahin wird gerechnet", value: `${p.planningAge} Jahre` },
             p.healthInsurance.type === "private"
               ? { name: `Krankenversicherung ${p.name}`, detail: `privat, steigt um ${pct(p.healthInsurance.annualIncrease.value)}${p.healthInsurance.annualIncrease.basis === "real" ? " + Inflation" : ""} im Jahr`, value: `${euro(p.healthInsurance.monthlyAmount)} im Monat` }
@@ -81,8 +81,18 @@ export function assumptionsView({ plan, who }: Context): Node[] {
         c.start && `ab ${moment(c.start, name)}`,
         c.end && `bis ${moment(c.end, name)}`,
         c.direction === "expense" && c.retirementShare !== 1 && `im Ruhestand ${Math.round(c.retirementShare * 100)} %`,
+        c.note,
       ].filter(Boolean).join(" · "),
       value: `${c.direction === "income" ? "+" : "−"} ${euro(c.monthlyAmount)}`,
+    }));
+
+  const oneOffs = plan.events
+    .filter((e) => e.type === "oneOff")
+    .filter((e) => concerns(e.split ?? fallback))
+    .map((e): Line => ({
+      name: e.name,
+      detail: [typeof e.when === "string" ? month(e.when) : `wenn ${moment(e.when, name)}`, split(e.split ?? fallback), e.taxedAs === "employment" && "wird wie Gehalt versteuert", e.note].filter(Boolean).join(" · "),
+      value: `${e.direction === "income" ? "+" : "−"} ${euro(e.amount)}`,
     }));
 
   const { household } = plan;
@@ -110,6 +120,7 @@ export function assumptionsView({ plan, who }: Context): Node[] {
         group("Personen", persons),
         group("Vermögen und Schulden", positions),
         group("Einnahmen und Ausgaben im Monat", cashflows),
+        group("Einmalige Einnahmen und Ausgaben", oneOffs),
         who === "all" && group("Regeln im Haushalt", rules),
       ].filter((x): x is HTMLElement => x !== false)),
     h("section", {}, h("h2", { class: "strong" }, "Was die Rechnung vereinfacht"), h("ul", { class: "simple" }, ...SIMPLIFICATIONS.map((s) => h("li", {}, s)))),

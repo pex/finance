@@ -95,6 +95,7 @@ const adult = z.strictObject({
   planningAge: z.int().min(60).max(120).describe("Life span covered by the projection"),
   healthInsurance,
   knownMonthlyNet: positiveEuro.optional().describe("Actual net salary, only used as a cross-check"),
+  note: z.string().optional(),
 });
 
 const child = z.strictObject({
@@ -102,6 +103,7 @@ const child = z.strictObject({
   name: z.string().min(1),
   role: z.literal("child"),
   birthMonth: isoMonth,
+  note: z.string().optional(),
 });
 
 const person = z.discriminatedUnion("role", [adult, child]);
@@ -219,6 +221,7 @@ const cashflowBase = {
   end: moment.optional().describe("First month in which the amount no longer applies"),
   concerns: id.optional().describe("Child whose view shows this item"),
   annualIncrease: growth.optional().describe("Default: grows with inflation, salaries with wage-growth"),
+  note: z.string().optional(),
 };
 
 const income = z.strictObject({
@@ -286,6 +289,11 @@ const event = z.discriminatedUnion("type", [
     amount: positiveEuro.describe("In today's euros"),
     when: moment,
     split: shares.optional(),
+    taxedAs: z
+      .enum(["none", "employment"])
+      .default("none")
+      .describe("employment: a bonus, taxed and subject to social insurance like the salary of that year"),
+    note: z.string().optional(),
   }),
 ]);
 
@@ -440,6 +448,8 @@ export const planSchema = planShape.superRefine((plan, ctx) => {
       if (e.type === "oneOff") {
         checkShares(e.split, at("split"), adultIds);
         checkMoment(e.when, at("when"));
+        if (e.taxedAs === "employment" && e.direction !== "income") issue(at("taxedAs"), "Nur Einnahmen lassen sich wie Gehalt versteuern");
+        if (e.taxedAs === "employment" && e.split?.length !== 1) issue(at("split"), "Eine Tantieme gehört genau einer Person");
       }
     });
   checkEvents(plan.events, ["events"]);

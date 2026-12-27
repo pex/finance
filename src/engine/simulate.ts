@@ -132,6 +132,7 @@ export function simulate(plan: Plan, returns: ReturnSeries, options: SimulationO
     plan.events.filter((e): e is Extract<PlanEvent, { type: T }> => e.type === type);
   const sales = eventsOf("sale");
   const losses = eventsOf("incomeLoss");
+  const oneOffs = eventsOf("oneOff");
   const marriageYear =
     household.maritalStatus === "married" ? -Infinity : Math.min(Infinity, ...eventsOf("marriage").map((e) => e.year));
 
@@ -319,6 +320,8 @@ export function simulate(plan: Plan, returns: ReturnSeries, options: SimulationO
     }
     for (const x of properties) if (x.value > 0) pay(x.source.annualMaintenance * price, x.split, x.owners, "expenses");
 
+    const oneOffsNow = oneOffs.filter((e) => Math.floor(at(e.when) / 12) === year);
+
     // --- Income per person ---------------------------------------------------------------
     const facts = living.map((p) => {
       const flow = f(p);
@@ -348,6 +351,10 @@ export function simulate(plan: Plan, returns: ReturnSeries, options: SimulationO
           if (c.socialInsurance === "full" && months > 0) hasFullInsurance = true;
         } else flow.otherIncome += monthly * monthsInYear(year, from, to) * portion(split, p, year, 1);
       }
+      const bonus = oneOffsNow
+        .filter((e) => e.taxedAs === "employment" && e.split![0]!.person === p.id)
+        .reduce((s, e) => s + e.amount * price, 0);
+      flow.employment += bonus;
 
       // Statutory pension
       let statutoryMonths = 0;
@@ -488,7 +495,9 @@ export function simulate(plan: Plan, returns: ReturnSeries, options: SimulationO
       // Taxable income
       const statutoryTotal = hasFullInsurance ? Math.min(flow.employment, sv.pensionCeiling * wageIndex) * sv.pensionRate : 0;
       deductions += healthDeductible + Math.min(ruerupPaid, Math.max(0, tv.ruerupMaximum * wageIndex - statutoryTotal));
-      taxable += Math.max(0, flow.employment - tv.employeeAllowance * taxIndex);
+      const taxableSalary = (gross: NominalEuro) => Math.max(0, gross - tv.employeeAllowance * taxIndex);
+      taxable += taxableSalary(flow.employment - bonus);
+      oneOffTaxable += taxableSalary(flow.employment) - taxableSalary(flow.employment - bonus);
       taxable += Math.max(0, pensionTaxable - tv.pensionerAllowance * taxIndex);
       return {
         p,
@@ -501,7 +510,7 @@ export function simulate(plan: Plan, returns: ReturnSeries, options: SimulationO
         /** Everyday expenses, which a withdrawal rule can change. */
         everyday: 0,
         /** One-off payments, which a withdrawal rule leaves out of its budget. */
-        exceptional: 0,
+        exceptional: -bonus,
       };
     });
 
@@ -518,7 +527,7 @@ export function simulate(plan: Plan, returns: ReturnSeries, options: SimulationO
       x.flow.incomeTax = taxes[i]!;
       const result = capitalTax(x.capitalIncome, x.allowance);
       x.flow.capitalTax = result.tax;
-      x.exceptional =
+      x.exceptional +=
         taxes[i]! - regularTaxes[i]! + result.tax - capitalTax(x.capitalIncome - x.lumpSumCapital, x.allowance).tax + x.flow.inheritanceTax;
       x.allowance = result.allowance;
     });
@@ -541,8 +550,8 @@ export function simulate(plan: Plan, returns: ReturnSeries, options: SimulationO
       if (year < s.year || s.followUpMonthlyRent === 0) continue;
       for (const p of living) f(p).expenses += s.followUpMonthlyRent * 12 * price * portion(toMap(household.defaultSplit), p, year, 1);
     }
-    for (const e of eventsOf("oneOff")) {
-      if (Math.floor(at(e.when) / 12) !== year) continue;
+    for (const e of oneOffsNow) {
+      if (e.taxedAs === "employment") continue;
       for (const x of facts) {
         const amount = e.amount * price * portion(toMap(e.split ?? household.defaultSplit), x.p, year, 1);
         if (e.direction === "income") x.flow.otherIncome += amount;
