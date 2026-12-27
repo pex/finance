@@ -243,6 +243,7 @@ export const EXPENSE_CATEGORIES = [
   "leisure",
   "other",
 ] as const;
+export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
 
 const expense = z.strictObject({
   direction: z.literal("expense"),

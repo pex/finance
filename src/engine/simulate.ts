@@ -1,4 +1,4 @@
-import type { Adult, Cashflow, Moment, Person, Plan, PlanEvent, PositionOf, Shares } from "../schema.ts";
+import type { Adult, Cashflow, ExpenseCategory, Moment, Person, Plan, PlanEvent, PositionOf, Shares } from "../schema.ts";
 import { pensionSubsidy, statutoryHealth } from "./health/contributions.ts";
 import { loanYear } from "./loans/schedule.ts";
 import { assumption, toNominalRate } from "./returns/fixed.ts";
@@ -30,8 +30,14 @@ export interface Flows {
   debtService: NominalEuro;
   pensionContributions: NominalEuro;
   savings: NominalEuro;
+  /** Savings in the plan. Each person only saves what is left after their own expenses. */
+  plannedSavings: NominalEuro;
+  /** The part of the savings that goes into the depots of the children. */
+  childSavings: NominalEuro;
   /** Net withdrawals from accounts and depots, including support for the other person. */
   withdrawals: NominalEuro;
+  /** Tax on the sales behind the withdrawals, included in capitalTax and paid from the same sales. */
+  withdrawalTax: NominalEuro;
   supportReceived: NominalEuro;
   supportGiven: NominalEuro;
   /** Need that no assets cover any more. */
@@ -50,8 +56,12 @@ export interface Stocks {
   equalization: NominalEuro;
 }
 
+/** The expenses by category. Maintenance and rent count as housing. */
+export type Spending = Record<ExpenseCategory | "oneOff", NominalEuro>;
+
 export interface PersonYear {
   flows: Flows;
+  spending: Spending;
   stocks: Stocks;
   alive: boolean;
   retiredMonths: number;
@@ -87,11 +97,16 @@ const zeroFlows = (): Flows => ({
   debtService: 0,
   pensionContributions: 0,
   savings: 0,
+  plannedSavings: 0,
+  childSavings: 0,
   withdrawals: 0,
+  withdrawalTax: 0,
   supportReceived: 0,
   supportGiven: 0,
   shortfall: 0,
 });
+
+const zeroSpending = (): Spending => ({ housing: 0, food: 0, children: 0, mobility: 0, insurance: 0, leisure: 0, other: 0, oneOff: 0 });
 
 interface Holding {
   source: PositionOf<"depot"> | PositionOf<"account">;
@@ -251,6 +266,8 @@ export function simulate(plan: Plan, returns: ReturnSeries, options: SimulationO
     const wasMarried = (deathYear: number) => deathYear > marriageYear;
     const flows = new Map(adults.map((p) => [p.id, zeroFlows()]));
     const f = (p: Adult) => flows.get(p.id)!;
+    const spending = new Map(adults.map((p) => [p.id, zeroSpending()]));
+    const spent = (p: Adult) => spending.get(p.id)!;
 
     // --- Inheritance at the start of the year --------------------------------------------------
     for (const dead of adults.filter((p) => !alive(p, year) && !buried.has(p.id))) {
@@ -309,6 +326,7 @@ export function simulate(plan: Plan, returns: ReturnSeries, options: SimulationO
       for (const p of living) {
         const share = portion(split, p, year, 1);
         f(p)[key] += amount * share;
+        if (key === "expenses") spent(p).housing += amount * share;
         equalization.set(p.id, equalization.get(p.id)! + amount * (share - (owners.get(p.id) ?? 0)));
       }
     };
@@ -509,6 +527,7 @@ export function simulate(plan: Plan, returns: ReturnSeries, options: SimulationO
         allowance: tv.saverAllowance * taxIndex,
         /** Everyday expenses, which a withdrawal rule can change. */
         everyday: 0,
+        everydayBy: new Map<ExpenseCategory, NominalEuro>(),
         /** One-off payments, which a withdrawal rule leaves out of its budget. */
         exceptional: -bonus,
       };
@@ -543,19 +562,28 @@ export function simulate(plan: Plan, returns: ReturnSeries, options: SimulationO
         const factor = 1 + (c.retirementShare - 1) * retiredShare(x.p);
         const own = amount * factor * portion(cashflowSplits.get(c.id)!, x.p, year, survivor);
         x.flow.expenses += own;
+        spent(x.p)[c.category] += own;
         x.everyday += own;
+        x.everydayBy.set(c.category, (x.everydayBy.get(c.category) ?? 0) + own);
       }
     }
     for (const s of sales) {
       if (year < s.year || s.followUpMonthlyRent === 0) continue;
-      for (const p of living) f(p).expenses += s.followUpMonthlyRent * 12 * price * portion(toMap(household.defaultSplit), p, year, 1);
+      for (const p of living) {
+        const rent = s.followUpMonthlyRent * 12 * price * portion(toMap(household.defaultSplit), p, year, 1);
+        f(p).expenses += rent;
+        spent(p).housing += rent;
+      }
     }
     for (const e of oneOffsNow) {
       if (e.taxedAs === "employment") continue;
       for (const x of facts) {
         const amount = e.amount * price * portion(toMap(e.split ?? household.defaultSplit), x.p, year, 1);
         if (e.direction === "income") x.flow.otherIncome += amount;
-        else x.flow.expenses += amount;
+        else {
+          x.flow.expenses += amount;
+          spent(x.p).oneOff += amount;
+        }
         x.exceptional += e.direction === "income" ? -amount : amount;
       }
     }
@@ -585,6 +613,7 @@ export function simulate(plan: Plan, returns: ReturnSeries, options: SimulationO
         h.costBasis -= sale.costBasis;
         x.allowance = sale.allowance;
         x.flow.capitalTax += sale.tax;
+        x.flow.withdrawalTax += sale.tax;
         realizedGains.set(x.p.id, realizedGains.get(x.p.id)! + sale.taxableGain);
         missing -= sale.net;
       }
@@ -616,7 +645,13 @@ export function simulate(plan: Plan, returns: ReturnSeries, options: SimulationO
         const everyday = total((x) => x.everyday);
         const need = -total((x) => availableOf(x.flow) + x.exceptional);
         const change = adjustExpenses(everyday, need, withdrawalBudget(household.withdrawal, assetsNow, price, state), household.withdrawal.minimumShare);
-        for (const x of group) x.flow.expenses += change * (everyday > 0 ? x.everyday / everyday : 1 / group.length);
+        for (const x of group) {
+          const own = change * (everyday > 0 ? x.everyday / everyday : 1 / group.length);
+          x.flow.expenses += own;
+          // The rule changes all everyday categories alike.
+          if (x.everyday > 0) for (const [category, amount] of x.everydayBy) spent(x.p)[category] += (own * amount) / x.everyday;
+          else spent(x.p).other += own;
+        }
       }
     }
 
@@ -630,7 +665,7 @@ export function simulate(plan: Plan, returns: ReturnSeries, options: SimulationO
         const child = children.find((c) => c.id === d.owners[0]!.person);
         const end = d.contributionEnd ? at(d.contributionEnd) : child ? monthAfterAge(child, 18) : retirement.get(p.id)!;
         const amount = d.monthlyContribution * price * monthsInYear(year, -Infinity, end) * portion(toMap(d.split ?? (child ? household.defaultSplit : d.owners)), p, year, 1);
-        return amount > 0 ? [{ depot: d, amount }] : [];
+        return amount > 0 ? [{ depot: d, amount, forChild: child !== undefined }] : [];
       });
       const planned = plans.reduce((s, x) => s + x.amount, 0);
       const scale = planned > 0 ? Math.min(1, Math.max(0, available) / planned) : 0;
@@ -640,6 +675,8 @@ export function simulate(plan: Plan, returns: ReturnSeries, options: SimulationO
           deposit(h, amount * scale * o.share);
         }
       flow.savings = planned * scale;
+      flow.plannedSavings = planned;
+      flow.childSavings = plans.reduce((s, x) => s + (x.forChild ? x.amount : 0), 0) * scale;
       const rest = available - flow.savings;
       if (rest >= 0) deposit(firstHolding(p.id, household.surplusTo), rest);
       else open.set(p.id, withdraw(x, -rest));
@@ -673,6 +710,7 @@ export function simulate(plan: Plan, returns: ReturnSeries, options: SimulationO
         alive: isAlive,
         retiredMonths: p.role === "adult" ? monthsInYear(year, retirement.get(p.id)!, Infinity) : 0,
         flows: flows.get(p.id) ?? zeroFlows(),
+        spending: spending.get(p.id) ?? zeroSpending(),
         stocks: isAlive
           ? {
               liquid: sum(true),

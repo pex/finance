@@ -1,6 +1,6 @@
 import type { Adult, Plan } from "../schema.ts";
 import { fixedReturns } from "./returns/fixed.ts";
-import { simulate, type Flows, type Stocks, type YearResult } from "./simulate.ts";
+import { simulate, type Flows, type Spending, type Stocks, type YearResult } from "./simulate.ts";
 import { ageAtYearEnd, monthAfterAge } from "./time.ts";
 import type { RealEuro, ReturnSeries } from "./types.ts";
 
@@ -12,6 +12,8 @@ export interface Row extends Real<Flows>, Real<Stocks> {
   /** Age of every person at year end. */
   ages: Record<string, number>;
   netWorth: RealEuro;
+  /** The expenses by category. */
+  spending: Real<Spending>;
   /** Price level at year end, to convert stocks into prices of that year. */
   priceEnd: number;
   /** Assets of the children, never included in the other stocks. */
@@ -43,6 +45,7 @@ function toRow(plan: Plan, y: YearResult, ids: string[]): Row {
   };
   // Flows in prices at the start of the year, stocks in prices at year end.
   const flows = sum(selected.map((p) => p.flows), y.priceStart);
+  const spending = sum(selected.map((p) => p.spending), y.priceStart);
   const stocks = sum(selected.map((p) => p.stocks), y.priceEnd);
   const kids = plan.persons.filter((p) => p.role === "child").map((p) => y.persons[p.id]!.stocks);
   return {
@@ -51,6 +54,7 @@ function toRow(plan: Plan, y: YearResult, ids: string[]): Row {
     priceEnd: y.priceEnd,
     ...flows,
     ...stocks,
+    spending,
     netWorth: stocks.liquid + stocks.reserved + stocks.pensionContracts + stocks.property + stocks.business - stocks.debt,
     children: kids.reduce((s, k) => s + (k.liquid + k.reserved) / y.priceEnd, 0),
   };

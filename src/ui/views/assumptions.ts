@@ -13,6 +13,25 @@ const MARKS: Record<Mark, { tag: string; count: (n: number) => string }> = {
 /** Categories the reader opened. Kept while the page is open, also when switching between persons. */
 const opened = new Set<CategoryId>();
 
+let target: string | null = null;
+
+/** Opens the assumptions at one group, for links from other views. */
+export function openAssumptions(group: string): void {
+  target = group;
+  location.hash = "#annahmen";
+}
+
+/** Brings the group asked for into view. Returns false if there is none. */
+export function revealTarget(): boolean {
+  const section = target && document.getElementById(`group-${target}`);
+  target = null;
+  if (!section) return false;
+  section.classList.add("target");
+  section.scrollIntoView({ block: "center" });
+  section.focus({ preventScroll: true });
+  return true;
+}
+
 const tag = (mark: Mark, text: string) => h("span", { class: `tag ${mark}` }, text);
 
 const row = (l: Line) =>
@@ -37,12 +56,15 @@ function categoryCard(c: Category): HTMLDetailsElement {
         svg("svg", { "aria-hidden": "true", width: 20, height: 20, viewBox: "0 0 16 16" },
           svg("path", { d: "M3.5 6L8 10.5L12.5 6", fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round" }))),
       h("span", { class: "facts" }, ...c.facts.map((f) => h("span", {}, h("span", { class: "muted small" }, f.name), " ", h("strong", {}, f.value))))),
-    h("div", { class: "category-body" }, ...c.groups.map((g) => h("section", {}, h("h3", {}, g.title), h("dl", { class: "lines" }, ...g.lines.map(row))))),
+    h("div", { class: "category-body" }, ...c.groups.map((g) => h("section", { id: `group-${g.id}`, tabindex: -1 }, h("h3", {}, g.title), h("dl", { class: "lines" }, ...g.lines.map(row))))),
   );
 }
 
 export function assumptionsView({ plan, who }: Context): Node[] {
-  const cards = categories(plan, who).map(categoryCard);
+  const all = categories(plan, who);
+  const wanted = all.find((c) => c.groups.some((g) => g.id === target));
+  if (wanted) opened.add(wanted.id);
+  const cards = all.map(categoryCard);
   const toggleAll = h("button", {
     class: "button",
     onclick: () => {

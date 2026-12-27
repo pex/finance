@@ -1,4 +1,4 @@
-import type { EXPENSE_CATEGORIES, REQUIRED_ASSUMPTIONS, VOLATILITY_ASSUMPTIONS, WITHDRAWAL_RULES } from "../schema.ts";
+import type { EXPENSE_CATEGORIES, Plan, REQUIRED_ASSUMPTIONS, VOLATILITY_ASSUMPTIONS, WITHDRAWAL_RULES } from "../schema.ts";
 
 export const ASSUMPTION_LABELS: Record<(typeof REQUIRED_ASSUMPTIONS)[number] | (typeof VOLATILITY_ASSUMPTIONS)[number], string> = {
   inflation: "Inflation",
@@ -38,11 +38,18 @@ export const RULE_LABELS: Record<(typeof WITHDRAWAL_RULES)[number], { name: stri
   dynamic: { name: "Dynamisch", detail: "Wie prozentual, aber von Jahr zu Jahr nur begrenzt mehr oder weniger." },
 };
 
+/** What is left after expenses and savings, with the place it goes to. */
+export const SURPLUS_LABELS: Record<Plan["household"]["surplusTo"], string> = {
+  account: "Bleibt übrig, aufs Konto",
+  depot: "Bleibt übrig, ins Depot",
+};
+
 export const SIMPLIFICATIONS = [
   "Ein Schritt je Jahr, nur Kredite werden monatlich gerechnet.",
   "Basisplan und Szenarien rechnen jedes Jahr mit derselben Rendite. Nur die Simulation lässt Renditen und Inflation schwanken.",
   "In der Simulation wächst das Geld in der Hälfte der Verläufe schneller als angenommen, in der anderen langsamer. Schlechte Aktienjahre folgen zufällig aufeinander, extreme Einbrüche sind eher zu selten.",
   "Steuerrecht von heute, ohne Kirchensteuer, Kinderfreibetrag und Betreuungskosten.",
+  "Jede Person spart nur, was nach ihren eigenen Ausgaben übrig bleibt, höchstens die geplanten Sparraten.",
   "Entnommen wird erst vom Konto, dann aus den Depots. Haus und Firma zählen nur nach einem Verkauf.",
   "Eine Entnahmeregel gilt ab dem ersten vollen Jahr, in dem alle Erwachsenen in Rente sind, und zählt nach Steuern auf Verkäufe. Einmalige Zahlungen kommen zusätzlich aus dem Vermögen.",
   "Entnahmeregeln kürzen den Alltag nur bis zum Mindestbedarf. Mit einer Regel heißt „das Geld reicht“, dass dieser Mindestbedarf gedeckt ist.",
