@@ -1,0 +1,12 @@
+node_modules/
+dist/
+
+# Real plans never belong in the repo. Only these JSON files are allowed.
+*.json
+!package.json
+!package-lock.json
+!tsconfig.json
+!plan.schema.json
+!examples/plan.json
+*.csv
+*.pdf

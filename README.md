@@ -1,0 +1,47 @@
+# Finance planner
+
+Projects the finances, assets and pensions of a household with one or two adults and children, based on German tax
+and social security rules. A static web app without a backend: the plan is a local JSON file and never leaves the device.
+It calculates with fixed assumptions. Simulations and withdrawal strategies are still to come.
+
+**All example data is made up. This is not financial or tax advice.**
+
+    npm install
+    npm run dev       # web app, open the example plan from the start screen
+    npm run build     # static files in dist/
+    npm test
+    node cli.ts check examples/plan.json
+    node cli.ts diff examples/plan.json --scenario return-low
+    node cli.ts diff old.json new.json
+
+Requires Node 24 (22.18 or later works). The app itself is in German, including the validation messages it shares
+with the command line. Real plans do not belong in this repo.
+
+## Deployment
+Every push to `main` is checked and then deployed to GitHub Pages (`.github/workflows/pages.yml`).
+
+- "GitHub Actions" must be selected as the source under Settings > Pages, otherwise only the checks run.
+- All sites on the same `github.io` address share browser storage. If another site is added there, this one needs
+  its own domain.
+- `npm run check-repo` fails if the current state or the history contains a plan file besides `examples/plan.json`.
+- The CSP is a `<meta>` tag at the top of `<head>` because Pages does not support custom headers.
+
+## How it calculates
+- One step per year and person, loans monthly. Pensions and contracts start in the exact month.
+- Payments happen at mid-year. Withdrawals come from accounts first, then from depots.
+- In the household view, one person steps in when the other runs out of money (`household.mutualSupport`), and the
+  survivor inherits. Neither happens in the view of a single person.
+
+## Simplifications
+- Current tax law, thresholds move with `tax-indexation`. No church tax.
+- No child tax allowance and no deduction of childcare costs, so the tax is rather too high.
+- Capital income is always taxed at the flat rate (Abgeltungsteuer), without Günstigerprüfung (the option to use the
+  personal rate if lower) and without offsetting losses. Average cost basis instead of first in, first out.
+  Children's depots are tax-free.
+- Funds are treated as accumulating. The Vorabpauschale (advance tax on fund returns) is paid in the same year.
+- Company distributions are taxed at the flat rate, without the option of the Teileinkünfteverfahren (taxing 60 % at
+  the personal rate).
+- Statutory pension from 63 with deductions, without checking the qualifying period. It accrues evenly.
+- The survivor inherits everything, children inherit nothing. No tax relief for business assets.
+- Paying off a loan when selling the house costs no early repayment penalty.
+- Private health insurance: the premium rises evenly, switching is not supported.

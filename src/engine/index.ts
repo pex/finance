@@ -1,0 +1,109 @@
+import type { Adult, Plan } from "../schema.ts";
+import { fixedReturns } from "./returns/fixed.ts";
+import { simulate, type Flows, type Stocks, type YearResult } from "./simulate.ts";
+import { ageAtYearEnd, monthAfterAge } from "./time.ts";
+import type { RealEuro, ReturnSeries } from "./types.ts";
+
+type Real<T> = { [K in keyof T]: RealEuro };
+
+/** One output row, all amounts in today's euros. */
+export interface Row extends Real<Flows>, Real<Stocks> {
+  year: number;
+  /** Age of every person at year end. */
+  ages: Record<string, number>;
+  netWorth: RealEuro;
+  /** Price level at year end, to convert stocks into prices of that year. */
+  priceEnd: number;
+  /** Assets of the children, never included in the other stocks. */
+  children: RealEuro;
+}
+
+export type View = { type: "household" } | { type: "person"; id: string };
+export const HOUSEHOLD: View = { type: "household" };
+
+const adultsOf = (plan: Plan) => plan.persons.filter((p): p is Adult => p.role === "adult");
+
+/** The plan already includes the scenarios, see applyScenarios. */
+export function project(plan: Plan, view: View = HOUSEHOLD, returns: ReturnSeries = fixedReturns(plan)): Row[] {
+  if (view.type === "person" && !plan.persons.some((p) => p.id === view.id)) throw new Error(`Unknown person "${view.id}"`);
+  const years = simulate(plan, returns, { household: view.type === "household" });
+  return years.flatMap((y) => {
+    const ids = view.type === "household" ? adultsOf(plan).map((p) => p.id) : [view.id];
+    if (view.type === "person" && !y.persons[view.id]!.alive) return [];
+    return [toRow(plan, y, ids)];
+  });
+}
+
+function toRow(plan: Plan, y: YearResult, ids: string[]): Row {
+  const selected = ids.map((id) => y.persons[id]!);
+  const sum = <T extends object>(items: T[], factor: number): Real<T> => {
+    const total: Record<string, number> = {};
+    for (const item of items) for (const [k, v] of Object.entries(item)) total[k] = (total[k] ?? 0) + (v as number) / factor;
+    return total as Real<T>;
+  };
+  // Flows in prices at the start of the year, stocks in prices at year end.
+  const flows = sum(selected.map((p) => p.flows), y.priceStart);
+  const stocks = sum(selected.map((p) => p.stocks), y.priceEnd);
+  const kids = plan.persons.filter((p) => p.role === "child").map((p) => y.persons[p.id]!.stocks);
+  return {
+    year: y.year,
+    ages: Object.fromEntries(plan.persons.map((p) => [p.id, ageAtYearEnd(p, y.year)])),
+    priceEnd: y.priceEnd,
+    ...flows,
+    ...stocks,
+    netWorth: stocks.liquid + stocks.reserved + stocks.pensionContracts + stocks.property + stocks.business - stocks.debt,
+    children: kids.reduce((s, k) => s + (k.liquid + k.reserved) / y.priceEnd, 0),
+  };
+}
+
+export interface Metrics {
+  /** Accounts and depots at the end of the year before the first full year of retirement. */
+  assetsAtRetirement: RealEuro | null;
+  /** Expenses, instalments, taxes and insurance minus pensions, per month in the first full year of retirement. */
+  monthlyGap: RealEuro | null;
+  retirementYear: number | null;
+  /** Last year without a shortfall. null means the money lasts until the end of the projection. */
+  lastsUntil: number | null;
+  endYear: number;
+}
+
+export function metrics(plan: Plan, view: View = HOUSEHOLD, returns?: ReturnSeries): Metrics {
+  const rows = project(plan, view, returns);
+  const people = adultsOf(plan).filter((p) => view.type === "household" || p.id === view.id);
+  const endYear = rows.at(-1)?.year ?? plan.household.firstYear;
+  const short = rows.find((r) => r.shortfall > 1);
+  const lastsUntil = short ? short.year - 1 : null;
+  if (people.length === 0) return { assetsAtRetirement: null, monthlyGap: null, retirementYear: null, lastsUntil, endYear };
+
+  // First year in which everyone in the view is retired all year.
+  const retirementYear = Math.max(...people.map((p) => Math.ceil(monthAfterAge(p, p.retirementAge) / 12)));
+  const row = rows.find((r) => r.year === retirementYear);
+  const before = rows.find((r) => r.year === retirementYear - 1);
+  return {
+    assetsAtRetirement: before?.liquid ?? null,
+    monthlyGap: row
+      ? (row.expenses + row.debtService + row.health + row.socialInsurance + row.incomeTax + row.capitalTax -
+          row.statutoryPension - row.privatePension - row.disabilityBenefit - row.otherIncome) / 12
+      : null,
+    retirementYear,
+    lastsUntil,
+    endYear,
+  };
+}
+
+/** Earliest retirement age in whole years at which the household's money lasts. The other person stays unchanged. */
+export function earliestRetirementAge(plan: Plan, personId: string, maximum = 75): number | null {
+  const person = adultsOf(plan).find((p) => p.id === personId);
+  if (!person) throw new Error(`Unknown person "${personId}"`);
+  for (let age = Math.max(40, ageAtYearEnd(person, plan.household.firstYear)); age <= maximum; age++) {
+    const variant: Plan = { ...plan, persons: plan.persons.map((p) => (p.id === personId ? { ...person, retirementAge: age } : p)) };
+    if (project(variant).every((r) => r.shortfall <= 1)) return age;
+  }
+  return null;
+}
+
+/** Monthly net salary in the first year: after tax, social insurance and health insurance. */
+export function monthlyNet(plan: Plan, personId: string): RealEuro {
+  const row = project(plan, { type: "person", id: personId })[0]!;
+  return (row.employment - row.incomeTax - row.socialInsurance - row.health) / 12;
+}

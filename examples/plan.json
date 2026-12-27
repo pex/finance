@@ -1,0 +1,743 @@
+{
+  "$schema": "../plan.schema.json",
+  "version": 1,
+  "household": {
+    "asOf": "2026-12-31",
+    "firstYear": 2027,
+    "defaultSplit": [
+      {
+        "person": "kim",
+        "share": 0.5
+      },
+      {
+        "person": "robin",
+        "share": 0.5
+      }
+    ],
+    "maritalStatus": "unmarried",
+    "mutualSupport": true,
+    "surplusTo": "account",
+    "survivorExpenseShare": 0.4
+  },
+  "persons": [
+    {
+      "id": "kim",
+      "name": "Kim",
+      "role": "adult",
+      "birthMonth": "1986-03",
+      "retirementAge": 67,
+      "planningAge": 95,
+      "healthInsurance": {
+        "type": "private",
+        "monthlyAmount": 560,
+        "annualIncrease": {
+          "value": 0.015,
+          "basis": "real"
+        },
+        "monthlyEmployerSubsidy": 280,
+        "deductibleShare": 0.8,
+        "relief": {
+          "fromAge": 67,
+          "monthlyAmount": 100
+        }
+      }
+    },
+    {
+      "id": "robin",
+      "name": "Robin",
+      "role": "adult",
+      "birthMonth": "1988-08",
+      "retirementAge": 67,
+      "planningAge": 95,
+      "healthInsurance": {
+        "type": "statutory",
+        "retirementStatus": "mandatory"
+      }
+    },
+    {
+      "id": "mika",
+      "name": "Mika",
+      "role": "child",
+      "birthMonth": "2017-02"
+    },
+    {
+      "id": "juno",
+      "name": "Juno",
+      "role": "child",
+      "birthMonth": "2022-11"
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "inflation",
+      "value": 0.02,
+      "basis": "nominal",
+      "asOf": "2026-12-01",
+      "source": "Ziel der EZB"
+    },
+    {
+      "id": "return-equity",
+      "value": 0.04,
+      "basis": "real",
+      "asOf": "2026-12-01",
+      "source": "Eigene Annahme nach Kosten"
+    },
+    {
+      "id": "return-bonds",
+      "value": 0.01,
+      "basis": "real",
+      "asOf": "2026-12-01",
+      "source": "Eigene Annahme nach Kosten"
+    },
+    {
+      "id": "return-cash",
+      "value": 0.015,
+      "basis": "nominal",
+      "asOf": "2026-12-01",
+      "source": "Eigene Annahme"
+    },
+    {
+      "id": "return-property",
+      "value": 0,
+      "basis": "real",
+      "asOf": "2026-12-01",
+      "source": "Eigene Annahme"
+    },
+    {
+      "id": "return-business",
+      "value": 0,
+      "basis": "real",
+      "asOf": "2026-12-01",
+      "source": "Eigene Annahme"
+    },
+    {
+      "id": "wage-growth",
+      "value": 0.005,
+      "basis": "real",
+      "asOf": "2026-12-01",
+      "source": "Eigene Annahme"
+    },
+    {
+      "id": "statutory-pension-growth",
+      "value": -0.002,
+      "basis": "real",
+      "asOf": "2026-12-01",
+      "source": "Eigene Annahme"
+    },
+    {
+      "id": "tax-indexation",
+      "value": 0,
+      "basis": "real",
+      "asOf": "2026-12-01",
+      "source": "Eigene Annahme",
+      "note": "Tarif und Freibeträge steigen mit der Inflation"
+    },
+    {
+      "id": "base-interest-rate",
+      "value": 0.025,
+      "basis": "nominal",
+      "asOf": "2026-12-01",
+      "source": "Eigene Annahme",
+      "note": "Basiszins für die Vorabpauschale"
+    },
+    {
+      "id": "statutory-health-rate-change",
+      "value": 0.0005,
+      "basis": "nominal",
+      "asOf": "2026-12-01",
+      "source": "Eigene Annahme",
+      "note": "Prozentpunkte je Jahr auf den Zusatzbeitrag"
+    }
+  ],
+  "positions": [
+    {
+      "kind": "depot",
+      "id": "depot-kim",
+      "name": "Depot Kim",
+      "owners": [
+        {
+          "person": "kim",
+          "share": 1
+        }
+      ],
+      "assetClass": "equity",
+      "value": 70000,
+      "costBasis": 52000,
+      "partialExemption": 0.3,
+      "coversRetirement": true,
+      "monthlyContribution": 500
+    },
+    {
+      "kind": "depot",
+      "id": "depot-robin",
+      "name": "Depot Robin",
+      "owners": [
+        {
+          "person": "robin",
+          "share": 1
+        }
+      ],
+      "assetClass": "equity",
+      "value": 45000,
+      "costBasis": 38000,
+      "partialExemption": 0.3,
+      "coversRetirement": true,
+      "monthlyContribution": 400
+    },
+    {
+      "kind": "depot",
+      "id": "depot-mika",
+      "name": "Depot Mika",
+      "owners": [
+        {
+          "person": "mika",
+          "share": 1
+        }
+      ],
+      "assetClass": "equity",
+      "value": 6000,
+      "costBasis": 5000,
+      "partialExemption": 0.3,
+      "coversRetirement": false,
+      "monthlyContribution": 50
+    },
+    {
+      "kind": "depot",
+      "id": "depot-juno",
+      "name": "Depot Juno",
+      "owners": [
+        {
+          "person": "juno",
+          "share": 1
+        }
+      ],
+      "assetClass": "equity",
+      "value": 3000,
+      "costBasis": 2700,
+      "partialExemption": 0.3,
+      "coversRetirement": false,
+      "monthlyContribution": 50
+    },
+    {
+      "kind": "account",
+      "id": "account-joint",
+      "name": "Gemeinsames Konto",
+      "owners": [
+        {
+          "person": "kim",
+          "share": 0.5
+        },
+        {
+          "person": "robin",
+          "share": 0.5
+        }
+      ],
+      "value": 15000,
+      "coversRetirement": true
+    },
+    {
+      "kind": "property",
+      "id": "house",
+      "name": "Haus",
+      "owners": [
+        {
+          "person": "kim",
+          "share": 0.5
+        },
+        {
+          "person": "robin",
+          "share": 0.5
+        }
+      ],
+      "value": 480000,
+      "acquisitionCost": 420000,
+      "purchaseMonth": "2020-06",
+      "ownerOccupied": true,
+      "annualMaintenance": 4800
+    },
+    {
+      "kind": "loan",
+      "id": "loan-house",
+      "name": "Hauskredit",
+      "owners": [
+        {
+          "person": "kim",
+          "share": 0.5
+        },
+        {
+          "person": "robin",
+          "share": 0.5
+        }
+      ],
+      "balance": 290000,
+      "rate": 0.021,
+      "monthlyPayment": 1400,
+      "fixedUntil": "2035-06",
+      "followUpRate": 0.04,
+      "annualExtraPayment": 0,
+      "deferredInterest": false,
+      "accruedInterest": 0,
+      "securedBy": "house"
+    },
+    {
+      "kind": "loan",
+      "id": "loan-family",
+      "name": "Darlehen aus der Familie",
+      "owners": [
+        {
+          "person": "robin",
+          "share": 1
+        }
+      ],
+      "balance": 12000,
+      "rate": 0.01,
+      "monthlyPayment": 0,
+      "split": [
+        {
+          "person": "robin",
+          "share": 1
+        }
+      ],
+      "annualExtraPayment": 0,
+      "maturity": "2031-12",
+      "deferredInterest": true,
+      "accruedInterest": 0
+    },
+    {
+      "kind": "business",
+      "id": "company",
+      "name": "Firmenanteile",
+      "owners": [
+        {
+          "person": "kim",
+          "share": 1
+        }
+      ],
+      "value": 90000,
+      "companyShare": 1,
+      "acquisitionCost": 25000,
+      "annualDistribution": 4000
+    },
+    {
+      "kind": "pensionContract",
+      "id": "ruerup-kim",
+      "name": "Rürup Kim",
+      "owners": [
+        {
+          "person": "kim",
+          "share": 1
+        }
+      ],
+      "type": "ruerup",
+      "assetClass": "equity",
+      "value": 20000,
+      "paidContributions": 17000,
+      "contractStart": "2018-01",
+      "monthlyContribution": 250,
+      "annualContributionIncrease": 0.02,
+      "annualCostRate": 0.008,
+      "startAge": 67,
+      "payout": "annuity",
+      "annuityFactor": 27,
+      "annuityIncrease": 0.01,
+      "partialExemption": 0.15,
+      "disabilityMonthlyAmount": 1500,
+      "contributionWaiver": true
+    },
+    {
+      "kind": "pensionContract",
+      "id": "private-robin",
+      "name": "Fondsrente Robin",
+      "owners": [
+        {
+          "person": "robin",
+          "share": 1
+        }
+      ],
+      "type": "private",
+      "assetClass": "equity",
+      "value": 8000,
+      "paidContributions": 7200,
+      "contractStart": "2019-01",
+      "monthlyContribution": 100,
+      "annualContributionIncrease": 0,
+      "annualCostRate": 0.008,
+      "startAge": 67,
+      "payout": "annuity",
+      "annuityFactor": 27,
+      "annuityIncrease": 0,
+      "partialExemption": 0.15,
+      "disabilityMonthlyAmount": 0,
+      "contributionWaiver": false
+    },
+    {
+      "kind": "statutoryPension",
+      "id": "drv-robin",
+      "name": "Gesetzliche Rente Robin",
+      "owners": [
+        {
+          "person": "robin",
+          "share": 1
+        }
+      ],
+      "standardAge": 67,
+      "expectedMonthlyAmount": 1800,
+      "earnedMonthlyAmount": 620,
+      "disabilityMonthlyAmount": 1100,
+      "childRaising": {
+        "monthlyAmount": 250,
+        "included": false
+      }
+    }
+  ],
+  "cashflows": [
+    {
+      "direction": "income",
+      "category": "employment",
+      "id": "salary-kim",
+      "name": "Gehalt Kim",
+      "monthlyAmount": 6500,
+      "split": [
+        {
+          "person": "kim",
+          "share": 1
+        }
+      ],
+      "socialInsurance": "none"
+    },
+    {
+      "direction": "income",
+      "category": "employment",
+      "id": "salary-robin",
+      "name": "Gehalt Robin",
+      "monthlyAmount": 4400,
+      "split": [
+        {
+          "person": "robin",
+          "share": 1
+        }
+      ],
+      "socialInsurance": "full"
+    },
+    {
+      "direction": "income",
+      "category": "taxFree",
+      "id": "child-benefit-mika",
+      "name": "Kindergeld Mika",
+      "monthlyAmount": 259,
+      "end": {
+        "person": "mika",
+        "age": 23
+      },
+      "concerns": "mika",
+      "socialInsurance": "full"
+    },
+    {
+      "direction": "income",
+      "category": "taxFree",
+      "id": "child-benefit-juno",
+      "name": "Kindergeld Juno",
+      "monthlyAmount": 259,
+      "end": {
+        "person": "juno",
+        "age": 23
+      },
+      "concerns": "juno",
+      "socialInsurance": "full"
+    },
+    {
+      "direction": "expense",
+      "category": "housing",
+      "id": "housing",
+      "name": "Nebenkosten",
+      "monthlyAmount": 700,
+      "retirementShare": 1
+    },
+    {
+      "direction": "expense",
+      "category": "food",
+      "id": "food",
+      "name": "Lebensmittel",
+      "monthlyAmount": 1200,
+      "retirementShare": 0.8
+    },
+    {
+      "direction": "expense",
+      "category": "children",
+      "id": "childcare",
+      "name": "Betreuung und Schule",
+      "monthlyAmount": 350,
+      "end": {
+        "person": "juno",
+        "age": 18
+      },
+      "retirementShare": 1
+    },
+    {
+      "direction": "expense",
+      "category": "children",
+      "id": "education-mika",
+      "name": "Ausbildung Mika",
+      "monthlyAmount": 700,
+      "start": {
+        "person": "mika",
+        "age": 18
+      },
+      "end": {
+        "person": "mika",
+        "age": 23
+      },
+      "concerns": "mika",
+      "retirementShare": 1
+    },
+    {
+      "direction": "expense",
+      "category": "children",
+      "id": "education-juno",
+      "name": "Ausbildung Juno",
+      "monthlyAmount": 700,
+      "start": {
+        "person": "juno",
+        "age": 18
+      },
+      "end": {
+        "person": "juno",
+        "age": 23
+      },
+      "concerns": "juno",
+      "retirementShare": 1
+    },
+    {
+      "direction": "expense",
+      "category": "mobility",
+      "id": "mobility",
+      "name": "Mobilität",
+      "monthlyAmount": 350,
+      "split": [
+        {
+          "person": "kim",
+          "share": 0.6
+        },
+        {
+          "person": "robin",
+          "share": 0.4
+        }
+      ],
+      "retirementShare": 0.8
+    },
+    {
+      "direction": "expense",
+      "category": "insurance",
+      "id": "insurance",
+      "name": "Versicherungen",
+      "monthlyAmount": 180,
+      "retirementShare": 1
+    },
+    {
+      "direction": "expense",
+      "category": "leisure",
+      "id": "leisure",
+      "name": "Freizeit und Urlaub",
+      "monthlyAmount": 1100,
+      "retirementShare": 1
+    },
+    {
+      "direction": "expense",
+      "category": "other",
+      "id": "other",
+      "name": "Sonstiges",
+      "monthlyAmount": 800,
+      "retirementShare": 1
+    }
+  ],
+  "events": [],
+  "snapshots": [
+    {
+      "date": "2026-12-31",
+      "values": [
+        {
+          "position": "depot-kim",
+          "value": 70000
+        },
+        {
+          "position": "depot-robin",
+          "value": 45000
+        }
+      ]
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "return-low",
+      "name": "Niedrige Rendite",
+      "scope": "household",
+      "overrides": [
+        {
+          "target": "assumptions.return-equity.value",
+          "value": 0.02
+        }
+      ],
+      "events": []
+    },
+    {
+      "id": "return-high",
+      "name": "Hohe Rendite",
+      "scope": "household",
+      "overrides": [
+        {
+          "target": "assumptions.return-equity.value",
+          "value": 0.06
+        }
+      ],
+      "events": []
+    },
+    {
+      "id": "inflation-high",
+      "name": "Dauerhaft hohe Inflation",
+      "scope": "household",
+      "overrides": [
+        {
+          "target": "assumptions.inflation.value",
+          "value": 0.04
+        }
+      ],
+      "events": []
+    },
+    {
+      "id": "inflation-shock",
+      "name": "Fünf Jahre hohe Inflation",
+      "scope": "household",
+      "overrides": [],
+      "events": [
+        {
+          "type": "inflationShock",
+          "id": "shock",
+          "fromYear": 2030,
+          "years": 5,
+          "rate": 0.07
+        }
+      ]
+    },
+    {
+      "id": "retire-63",
+      "name": "Rente mit 63",
+      "scope": "household",
+      "overrides": [
+        {
+          "target": "persons.kim.retirementAge",
+          "value": 63
+        },
+        {
+          "target": "persons.robin.retirementAge",
+          "value": 63
+        }
+      ],
+      "events": []
+    },
+    {
+      "id": "retire-70",
+      "name": "Rente mit 70",
+      "scope": "household",
+      "overrides": [
+        {
+          "target": "persons.kim.retirementAge",
+          "value": 70
+        },
+        {
+          "target": "persons.robin.retirementAge",
+          "value": 70
+        }
+      ],
+      "events": []
+    },
+    {
+      "id": "retire-63-kim",
+      "name": "Kim geht mit 63",
+      "scope": "kim",
+      "overrides": [
+        {
+          "target": "persons.kim.retirementAge",
+          "value": 63
+        }
+      ],
+      "events": []
+    },
+    {
+      "id": "live-to-100",
+      "name": "Lebensdauer bis 100",
+      "scope": "household",
+      "overrides": [
+        {
+          "target": "persons.kim.planningAge",
+          "value": 100
+        },
+        {
+          "target": "persons.robin.planningAge",
+          "value": 100
+        }
+      ],
+      "events": []
+    },
+    {
+      "id": "income-loss-kim",
+      "name": "Kim fällt zwei Jahre aus",
+      "scope": "kim",
+      "overrides": [],
+      "events": [
+        {
+          "type": "incomeLoss",
+          "id": "loss-kim",
+          "person": "kim",
+          "start": "2032-01",
+          "months": 24,
+          "disabilityBenefits": true
+        }
+      ]
+    },
+    {
+      "id": "sell-house",
+      "name": "Haus mit Rentenbeginn verkaufen",
+      "scope": "household",
+      "overrides": [],
+      "events": [
+        {
+          "type": "sale",
+          "id": "sale-house",
+          "position": "house",
+          "year": 2056,
+          "costRate": 0.03,
+          "followUpMonthlyRent": 1300
+        }
+      ]
+    },
+    {
+      "id": "sell-company",
+      "name": "Firma mit Rentenbeginn verkaufen",
+      "scope": "kim",
+      "overrides": [],
+      "events": [
+        {
+          "type": "sale",
+          "id": "sale-company",
+          "position": "company",
+          "year": 2053,
+          "costRate": 0.05,
+          "followUpMonthlyRent": 0
+        }
+      ]
+    },
+    {
+      "id": "marriage",
+      "name": "Heirat 2028",
+      "scope": "household",
+      "overrides": [],
+      "events": [
+        {
+          "type": "marriage",
+          "id": "marriage",
+          "year": 2028
+        }
+      ]
+    }
+  ]
+}

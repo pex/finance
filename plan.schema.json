@@ -1,0 +1,1972 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "version": {
+      "type": "number",
+      "const": 1
+    },
+    "household": {
+      "type": "object",
+      "properties": {
+        "asOf": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "description": "Date of the values"
+        },
+        "firstYear": {
+          "type": "integer",
+          "minimum": 1900,
+          "maximum": 2200,
+          "description": "First projected year"
+        },
+        "defaultSplit": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "person": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              },
+              "share": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "required": [
+              "person",
+              "share"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Applies where no split is given"
+        },
+        "maritalStatus": {
+          "type": "string",
+          "enum": [
+            "unmarried",
+            "married"
+          ]
+        },
+        "mutualSupport": {
+          "default": true,
+          "description": "One person steps in when the other runs out of money",
+          "type": "boolean"
+        },
+        "surplusTo": {
+          "default": "account",
+          "description": "Where unallocated surpluses go",
+          "type": "string",
+          "enum": [
+            "account",
+            "depot"
+          ]
+        },
+        "survivorExpenseShare": {
+          "default": 0.4,
+          "description": "Share of the deceased's expenses that the survivor keeps paying",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "required": [
+        "asOf",
+        "firstYear",
+        "defaultSplit",
+        "maritalStatus"
+      ],
+      "additionalProperties": false
+    },
+    "persons": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "role": {
+                "type": "string",
+                "const": "adult"
+              },
+              "birthMonth": {
+                "type": "string",
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+              },
+              "retirementAge": {
+                "type": "number",
+                "minimum": 40,
+                "maximum": 80
+              },
+              "planningAge": {
+                "type": "integer",
+                "minimum": 60,
+                "maximum": 120,
+                "description": "Life span covered by the projection"
+              },
+              "healthInsurance": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "statutory"
+                      },
+                      "retirementStatus": {
+                        "type": "string",
+                        "enum": [
+                          "mandatory",
+                          "voluntary"
+                        ],
+                        "description": "Status as a pensioner"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "retirementStatus"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "private"
+                      },
+                      "monthlyAmount": {
+                        "type": "number",
+                        "minimum": 0,
+                        "description": "Premium including long-term care, before subsidies"
+                      },
+                      "annualIncrease": {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "type": "number",
+                            "minimum": -1,
+                            "maximum": 1
+                          },
+                          "basis": {
+                            "type": "string",
+                            "enum": [
+                              "real",
+                              "nominal"
+                            ],
+                            "description": "real = on top of inflation"
+                          }
+                        },
+                        "required": [
+                          "value",
+                          "basis"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "monthlyEmployerSubsidy": {
+                        "default": 0,
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "deductibleShare": {
+                        "default": 0.8,
+                        "description": "Tax-deductible share (basic coverage)",
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "relief": {
+                        "type": "object",
+                        "properties": {
+                          "fromAge": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "monthlyAmount": {
+                            "type": "number",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "fromAge",
+                          "monthlyAmount"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "monthlyAmount",
+                      "annualIncrease"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "knownMonthlyNet": {
+                "description": "Actual net salary, only used as a cross-check",
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "role",
+              "birthMonth",
+              "retirementAge",
+              "planningAge",
+              "healthInsurance"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "role": {
+                "type": "string",
+                "const": "child"
+              },
+              "birthMonth": {
+                "type": "string",
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "role",
+              "birthMonth"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "assumptions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "value": {
+            "type": "number"
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "real",
+              "nominal"
+            ],
+            "description": "real = on top of inflation"
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "value",
+          "basis",
+          "asOf",
+          "source"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "positions": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "depot"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "owners": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "person": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]*$"
+                    },
+                    "share": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "required": [
+                    "person",
+                    "share"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Shares per person, adding up to 1"
+              },
+              "note": {
+                "type": "string"
+              },
+              "assetClass": {
+                "type": "string",
+                "enum": [
+                  "equity",
+                  "bonds",
+                  "cash",
+                  "property",
+                  "business"
+                ]
+              },
+              "value": {
+                "type": "number",
+                "minimum": 0
+              },
+              "costBasis": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Cost basis for the flat tax on capital income (Abgeltungsteuer)"
+              },
+              "partialExemption": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "Teilfreistellung (tax-exempt share of fund income), 0.3 for equity funds"
+              },
+              "coversRetirement": {
+                "type": "boolean"
+              },
+              "monthlyContribution": {
+                "default": 0,
+                "description": "In today's euros",
+                "type": "number",
+                "minimum": 0
+              },
+              "split": {
+                "description": "Who pays the contribution",
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "person": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]*$"
+                    },
+                    "share": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "required": [
+                    "person",
+                    "share"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "contributionEnd": {
+                "description": "Default: retirement of the payer, age 18 for children",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "person": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9-]*$"
+                      },
+                      "age": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 120
+                      }
+                    },
+                    "required": [
+                      "person",
+                      "age"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "name",
+              "owners",
+              "assetClass",
+              "value",
+              "costBasis",
+              "partialExemption",
+              "coversRetirement"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "account"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "owners": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "person": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]*$"
+                    },
+                    "share": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "required": [
+                    "person",
+                    "share"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Shares per person, adding up to 1"
+              },
+              "note": {
+                "type": "string"
+              },
+              "value": {
+                "type": "number"
+              },
+              "coversRetirement": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "name",
+              "owners",
+              "value",
+              "coversRetirement"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "loan"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "owners": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "person": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]*$"
+                    },
+                    "share": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "required": [
+                    "person",
+                    "share"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Shares per person, adding up to 1"
+              },
+              "note": {
+                "type": "string"
+              },
+              "balance": {
+                "type": "number",
+                "minimum": 0
+              },
+              "rate": {
+                "type": "number",
+                "minimum": -1,
+                "maximum": 1
+              },
+              "monthlyPayment": {
+                "type": "number",
+                "minimum": 0
+              },
+              "split": {
+                "description": "Who pays the instalment",
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "person": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]*$"
+                    },
+                    "share": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "required": [
+                    "person",
+                    "share"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "fixedUntil": {
+                "description": "End of the fixed-rate period",
+                "type": "string",
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+              },
+              "followUpRate": {
+                "description": "Rate after the fixed-rate period",
+                "type": "number",
+                "minimum": -1,
+                "maximum": 1
+              },
+              "annualExtraPayment": {
+                "default": 0,
+                "type": "number",
+                "minimum": 0
+              },
+              "maturity": {
+                "description": "Month in which the remainder is due",
+                "type": "string",
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+              },
+              "deferredInterest": {
+                "default": false,
+                "description": "Interest accrues without compounding",
+                "type": "boolean"
+              },
+              "accruedInterest": {
+                "default": 0,
+                "type": "number",
+                "minimum": 0
+              },
+              "securedBy": {
+                "description": "Position whose sale pays off the loan",
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "name",
+              "owners",
+              "balance",
+              "rate",
+              "monthlyPayment"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "pensionContract"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "owners": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "person": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]*$"
+                    },
+                    "share": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "required": [
+                    "person",
+                    "share"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Shares per person, adding up to 1"
+              },
+              "note": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "ruerup",
+                  "private"
+                ]
+              },
+              "assetClass": {
+                "type": "string",
+                "enum": [
+                  "equity",
+                  "bonds",
+                  "cash",
+                  "property",
+                  "business"
+                ]
+              },
+              "value": {
+                "type": "number",
+                "minimum": 0
+              },
+              "paidContributions": {
+                "type": "number",
+                "minimum": 0
+              },
+              "contractStart": {
+                "type": "string",
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+              },
+              "monthlyContribution": {
+                "type": "number",
+                "minimum": 0
+              },
+              "annualContributionIncrease": {
+                "default": 0,
+                "type": "number",
+                "minimum": -1,
+                "maximum": 1
+              },
+              "annualCostRate": {
+                "default": 0,
+                "type": "number",
+                "minimum": -1,
+                "maximum": 1
+              },
+              "startAge": {
+                "type": "number",
+                "minimum": 55,
+                "maximum": 85
+              },
+              "payout": {
+                "type": "string",
+                "enum": [
+                  "annuity",
+                  "lumpSum"
+                ]
+              },
+              "annuityFactor": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Rentenfaktor: monthly annuity per €10,000 of capital"
+              },
+              "annuityIncrease": {
+                "default": 0,
+                "description": "Annual annuity increase, nominal",
+                "type": "number",
+                "minimum": -1,
+                "maximum": 1
+              },
+              "partialExemption": {
+                "default": 0.15,
+                "description": "Teilfreistellung (tax-exempt share) for lump-sum payouts",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "disabilityMonthlyAmount": {
+                "default": 0,
+                "type": "number",
+                "minimum": 0
+              },
+              "contributionWaiver": {
+                "default": false,
+                "description": "Contributions are waived during occupational disability",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "name",
+              "owners",
+              "type",
+              "assetClass",
+              "value",
+              "paidContributions",
+              "contractStart",
+              "monthlyContribution",
+              "startAge",
+              "payout",
+              "annuityFactor"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "statutoryPension"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "owners": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "person": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]*$"
+                    },
+                    "share": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "required": [
+                    "person",
+                    "share"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Shares per person, adding up to 1"
+              },
+              "note": {
+                "type": "string"
+              },
+              "standardAge": {
+                "default": 67,
+                "type": "number"
+              },
+              "expectedMonthlyAmount": {
+                "type": "number",
+                "minimum": 0,
+                "description": "When working until the standard retirement age, in today's values"
+              },
+              "earnedMonthlyAmount": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Earned so far, in today's values"
+              },
+              "disabilityMonthlyAmount": {
+                "default": 0,
+                "type": "number",
+                "minimum": 0
+              },
+              "childRaising": {
+                "default": {
+                  "monthlyAmount": 0,
+                  "included": false
+                },
+                "type": "object",
+                "properties": {
+                  "monthlyAmount": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "included": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "monthlyAmount",
+                  "included"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "name",
+              "owners",
+              "expectedMonthlyAmount",
+              "earnedMonthlyAmount"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "property"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "owners": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "person": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]*$"
+                    },
+                    "share": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "required": [
+                    "person",
+                    "share"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Shares per person, adding up to 1"
+              },
+              "note": {
+                "type": "string"
+              },
+              "value": {
+                "type": "number",
+                "minimum": 0
+              },
+              "acquisitionCost": {
+                "type": "number",
+                "minimum": 0
+              },
+              "purchaseMonth": {
+                "type": "string",
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+              },
+              "ownerOccupied": {
+                "type": "boolean"
+              },
+              "annualMaintenance": {
+                "default": 0,
+                "type": "number",
+                "minimum": 0
+              },
+              "split": {
+                "description": "Who pays for maintenance",
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "person": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]*$"
+                    },
+                    "share": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "required": [
+                    "person",
+                    "share"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "name",
+              "owners",
+              "value",
+              "acquisitionCost",
+              "purchaseMonth",
+              "ownerOccupied"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "business"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "owners": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "person": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]*$"
+                    },
+                    "share": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "required": [
+                    "person",
+                    "share"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Shares per person, adding up to 1"
+              },
+              "note": {
+                "type": "string"
+              },
+              "value": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Value of the share held"
+              },
+              "companyShare": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "Share of the company held"
+              },
+              "acquisitionCost": {
+                "type": "number",
+                "minimum": 0
+              },
+              "annualDistribution": {
+                "default": 0,
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "name",
+              "owners",
+              "value",
+              "companyShare",
+              "acquisitionCost"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "cashflows": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "direction": {
+                "type": "string",
+                "const": "income"
+              },
+              "category": {
+                "type": "string",
+                "enum": [
+                  "employment",
+                  "taxFree"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "monthlyAmount": {
+                "type": "number",
+                "minimum": 0,
+                "description": "In today's euros"
+              },
+              "split": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "person": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]*$"
+                    },
+                    "share": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "required": [
+                    "person",
+                    "share"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Shares per person, adding up to 1"
+              },
+              "start": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "person": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9-]*$"
+                      },
+                      "age": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 120
+                      }
+                    },
+                    "required": [
+                      "person",
+                      "age"
+                    ],
+                    "additionalProperties": false
+                  }
+                ],
+                "description": "Month, or age of a person"
+              },
+              "end": {
+                "description": "First month in which the amount no longer applies",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "person": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9-]*$"
+                      },
+                      "age": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 120
+                      }
+                    },
+                    "required": [
+                      "person",
+                      "age"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "concerns": {
+                "description": "Child whose view shows this item",
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              },
+              "annualIncrease": {
+                "description": "Default: grows with inflation, salaries with wage-growth",
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "number",
+                    "minimum": -1,
+                    "maximum": 1
+                  },
+                  "basis": {
+                    "type": "string",
+                    "enum": [
+                      "real",
+                      "nominal"
+                    ],
+                    "description": "real = on top of inflation"
+                  }
+                },
+                "required": [
+                  "value",
+                  "basis"
+                ],
+                "additionalProperties": false
+              },
+              "socialInsurance": {
+                "default": "full",
+                "description": "none: no statutory pension and unemployment insurance, e.g. for controlling shareholders",
+                "type": "string",
+                "enum": [
+                  "full",
+                  "none"
+                ]
+              }
+            },
+            "required": [
+              "direction",
+              "category",
+              "id",
+              "name",
+              "monthlyAmount"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "direction": {
+                "type": "string",
+                "const": "expense"
+              },
+              "category": {
+                "type": "string",
+                "enum": [
+                  "housing",
+                  "food",
+                  "children",
+                  "mobility",
+                  "insurance",
+                  "leisure",
+                  "other"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "monthlyAmount": {
+                "type": "number",
+                "minimum": 0,
+                "description": "In today's euros"
+              },
+              "split": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "person": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]*$"
+                    },
+                    "share": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "required": [
+                    "person",
+                    "share"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Shares per person, adding up to 1"
+              },
+              "start": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "person": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9-]*$"
+                      },
+                      "age": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 120
+                      }
+                    },
+                    "required": [
+                      "person",
+                      "age"
+                    ],
+                    "additionalProperties": false
+                  }
+                ],
+                "description": "Month, or age of a person"
+              },
+              "end": {
+                "description": "First month in which the amount no longer applies",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "person": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9-]*$"
+                      },
+                      "age": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 120
+                      }
+                    },
+                    "required": [
+                      "person",
+                      "age"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "concerns": {
+                "description": "Child whose view shows this item",
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              },
+              "annualIncrease": {
+                "description": "Default: grows with inflation, salaries with wage-growth",
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "number",
+                    "minimum": -1,
+                    "maximum": 1
+                  },
+                  "basis": {
+                    "type": "string",
+                    "enum": [
+                      "real",
+                      "nominal"
+                    ],
+                    "description": "real = on top of inflation"
+                  }
+                },
+                "required": [
+                  "value",
+                  "basis"
+                ],
+                "additionalProperties": false
+              },
+              "retirementShare": {
+                "default": 1,
+                "description": "Share of the amount that remains in retirement",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 2
+              }
+            },
+            "required": [
+              "direction",
+              "category",
+              "id",
+              "name",
+              "monthlyAmount"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "sale"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              },
+              "position": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              },
+              "year": {
+                "type": "integer",
+                "minimum": 1900,
+                "maximum": 2200,
+                "description": "Sold at the start of the year"
+              },
+              "price": {
+                "description": "In today's euros, defaults to the projected value",
+                "type": "number",
+                "minimum": 0
+              },
+              "costRate": {
+                "default": 0,
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "followUpMonthlyRent": {
+                "default": 0,
+                "description": "Rent afterwards, in today's euros",
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "position",
+              "year"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "incomeLoss"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              },
+              "person": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              },
+              "start": {
+                "type": "string",
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+              },
+              "months": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "disabilityBenefits": {
+                "type": "boolean",
+                "description": "Private and statutory disability benefits are paid"
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "person",
+              "start",
+              "months",
+              "disabilityBenefits"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "marriage"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              },
+              "year": {
+                "type": "integer",
+                "minimum": 1900,
+                "maximum": 2200
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "year"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "inflationShock"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              },
+              "fromYear": {
+                "type": "integer",
+                "minimum": 1900,
+                "maximum": 2200
+              },
+              "years": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "rate": {
+                "type": "number",
+                "minimum": -1,
+                "maximum": 1,
+                "description": "Inflation during these years"
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "fromYear",
+              "years",
+              "rate"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "oneOff"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "direction": {
+                "type": "string",
+                "enum": [
+                  "income",
+                  "expense"
+                ]
+              },
+              "amount": {
+                "type": "number",
+                "minimum": 0,
+                "description": "In today's euros"
+              },
+              "when": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "person": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9-]*$"
+                      },
+                      "age": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 120
+                      }
+                    },
+                    "required": [
+                      "person",
+                      "age"
+                    ],
+                    "additionalProperties": false
+                  }
+                ],
+                "description": "Month, or age of a person"
+              },
+              "split": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "person": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]*$"
+                    },
+                    "share": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "required": [
+                    "person",
+                    "share"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Shares per person, adding up to 1"
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "name",
+              "direction",
+              "amount",
+              "when"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "snapshots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "position": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9-]*$"
+                },
+                "value": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "position",
+                "value"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "date",
+          "values"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "scenarios": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scope": {
+            "type": "string",
+            "description": "household or the id of a person"
+          },
+          "overrides": {
+            "default": [],
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "target": {
+                  "type": "string",
+                  "description": "Path, e.g. persons.p1.retirementAge or assumptions.inflation.value"
+                },
+                "value": {
+                  "type": [
+                    "number",
+                    "string",
+                    "boolean"
+                  ]
+                }
+              },
+              "required": [
+                "target",
+                "value"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "events": {
+            "default": [],
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "sale"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]*$"
+                    },
+                    "position": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]*$"
+                    },
+                    "year": {
+                      "type": "integer",
+                      "minimum": 1900,
+                      "maximum": 2200,
+                      "description": "Sold at the start of the year"
+                    },
+                    "price": {
+                      "description": "In today's euros, defaults to the projected value",
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "costRate": {
+                      "default": 0,
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "followUpMonthlyRent": {
+                      "default": 0,
+                      "description": "Rent afterwards, in today's euros",
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id",
+                    "position",
+                    "year"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "incomeLoss"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]*$"
+                    },
+                    "person": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]*$"
+                    },
+                    "start": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                    },
+                    "months": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "disabilityBenefits": {
+                      "type": "boolean",
+                      "description": "Private and statutory disability benefits are paid"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id",
+                    "person",
+                    "start",
+                    "months",
+                    "disabilityBenefits"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "marriage"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]*$"
+                    },
+                    "year": {
+                      "type": "integer",
+                      "minimum": 1900,
+                      "maximum": 2200
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id",
+                    "year"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "inflationShock"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]*$"
+                    },
+                    "fromYear": {
+                      "type": "integer",
+                      "minimum": 1900,
+                      "maximum": 2200
+                    },
+                    "years": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "rate": {
+                      "type": "number",
+                      "minimum": -1,
+                      "maximum": 1,
+                      "description": "Inflation during these years"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id",
+                    "fromYear",
+                    "years",
+                    "rate"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "oneOff"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]*$"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "direction": {
+                      "type": "string",
+                      "enum": [
+                        "income",
+                        "expense"
+                      ]
+                    },
+                    "amount": {
+                      "type": "number",
+                      "minimum": 0,
+                      "description": "In today's euros"
+                    },
+                    "when": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "person": {
+                              "type": "string",
+                              "pattern": "^[a-z][a-z0-9-]*$"
+                            },
+                            "age": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 120
+                            }
+                          },
+                          "required": [
+                            "person",
+                            "age"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ],
+                      "description": "Month, or age of a person"
+                    },
+                    "split": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "person": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9-]*$"
+                          },
+                          "share": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          }
+                        },
+                        "required": [
+                          "person",
+                          "share"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "Shares per person, adding up to 1"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id",
+                    "name",
+                    "direction",
+                    "amount",
+                    "when"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "scope"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "version",
+    "household",
+    "persons",
+    "assumptions",
+    "positions",
+    "cashflows",
+    "events",
+    "snapshots",
+    "scenarios"
+  ],
+  "additionalProperties": false
+}
