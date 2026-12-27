@@ -153,8 +153,12 @@ export function earliestRetirementAge(plan: Plan, personId: string, maximum = 75
   return null;
 }
 
-/** Monthly net salary in the first year: after tax, social insurance and health insurance. */
+/**
+ * Monthly net salary in the first year: after tax, social insurance and health insurance.
+ * Leaves out child allowances, further deductions and tax credits, because they arrive as a refund and not on the payslip.
+ */
 export function monthlyNet(plan: Plan, personId: string): RealEuro {
-  const row = project(plan, { type: "person", id: personId })[0]!;
+  const persons = plan.persons.map((p) => (p.role === "adult" ? { ...p, taxRelief: [] } : { ...p, childBenefitUntilAge: 0 }));
+  const row = project({ ...plan, persons }, { type: "person", id: personId })[0]!;
   return (row.employment - row.incomeTax - row.socialInsurance - row.health) / 12;
 }

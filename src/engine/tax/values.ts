@@ -15,6 +15,10 @@ export interface TaxValues {
   pensionerAllowance: number;
   specialExpensesAllowance: number;
   ruerupMaximum: number;
+  /** Per parent, child and year: Kinderfreibetrag plus the allowance for care, education and training. */
+  childAllowance: number;
+  /** Kindergeld per child and month, for both parents together. */
+  childBenefit: number;
 }
 
 const tariff2026 = {
@@ -34,6 +38,10 @@ const tariff2026 = {
   employeeAllowance: 1_230,
   pensionerAllowance: 102,
   specialExpensesAllowance: 36,
+  // § 32 Abs. 6 EStG: 3,414 + 1,464
+  childAllowance: 4_878,
+  // § 66 Abs. 1 EStG
+  childBenefit: 259,
 } as const;
 
 export const TAX_VALUES: readonly TaxValues[] = [

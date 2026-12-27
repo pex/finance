@@ -35,6 +35,37 @@ describe("income tax", () => {
   });
 });
 
+describe("child allowances and tax credits", () => {
+  const child = { allowance: 4_878, benefit: 1_554 };
+  it("keeps the Kindergeld when it is worth more", () => {
+    expect(assessedTax([40_000], v, 1, { children: [child], credits: 0 })).toBe(7_209);
+  });
+  it("deducts the allowance and adds the Kindergeld when that is better", () => {
+    // 42 % of 4,878 is 2,048.76, above 1,554
+    expect(assessedTax([75_000], v, 1, { children: [child], credits: 0 })).toBe(Math.floor(0.42 * 70_122 - 11_135.63) + 1_554);
+  });
+  it("checks each child on its own", () => {
+    // From 57,000 the first allowance saves more than the Kindergeld and the second one less.
+    const saved = incomeTax(57_000, v) - incomeTax(57_000 - 4_878, v);
+    const second = incomeTax(57_000 - 4_878, v) - incomeTax(57_000 - 2 * 4_878, v);
+    const benefit = (saved + second) / 2;
+    const children = [{ ...child, benefit }, { ...child, benefit }];
+    expect(assessedTax([57_000], v, 1, { children, credits: 0 })).toBeCloseTo(incomeTax(57_000, v) - saved + benefit);
+  });
+  it("splits allowances like incomes for married couples", () => {
+    expect(assessedTax([160_000, 0], v, 1, { children: [child], credits: 0 })).toBe(2 * assessedTax([80_000], v, 1, { children: [child], credits: 0 }));
+  });
+  it("always considers the allowances for the solidarity surcharge", () => {
+    const small = { ...child, benefit: 10_000 };
+    const reduced = incomeTax(85_000 - 4_878, v);
+    expect(assessedTax([85_000], v, 1, { children: [small], credits: 0 })).toBeCloseTo(incomeTax(85_000, v) + solidarity(reduced, v.solidarityThreshold));
+  });
+  it("takes credits off the tax, but not below zero", () => {
+    expect(assessedTax([40_000], v, 1, { children: [], credits: 209 })).toBe(7_000);
+    expect(assessedTax([13_000], v, 1, { children: [], credits: 5_000 })).toBe(0);
+  });
+});
+
 describe("capital income", () => {
   it("calculates the Vorabpauschale for €10,000 at a base rate of 3.20 %", () => {
     const advance = advanceLumpSum(10_000, 800, 0.032);

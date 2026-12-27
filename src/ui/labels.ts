@@ -1,6 +1,6 @@
 import { TIGHT_YEARS } from "../engine/index.ts";
 import type { Status } from "./model.ts";
-import type { EXPENSE_CATEGORIES, Plan, REQUIRED_ASSUMPTIONS, VOLATILITY_ASSUMPTIONS, WITHDRAWAL_RULES } from "../schema.ts";
+import type { EXPENSE_CATEGORIES, Plan, REQUIRED_ASSUMPTIONS, TAX_RELIEF_TYPES, VOLATILITY_ASSUMPTIONS, WITHDRAWAL_RULES } from "../schema.ts";
 
 export const ASSUMPTION_LABELS: Record<(typeof REQUIRED_ASSUMPTIONS)[number] | (typeof VOLATILITY_ASSUMPTIONS)[number], string> = {
   inflation: "Inflation",
@@ -52,11 +52,18 @@ export const STATUS_LABELS: Record<Status, { name: string; explanation: string }
   runsOut: { name: "Reicht nicht", explanation: "Konten und Depots sind vor dem Ende des Plans aufgebraucht." },
 };
 
+export const TAX_RELIEF_LABELS: Record<(typeof TAX_RELIEF_TYPES)[number], string> = {
+  workExpenses: "Werbungskosten",
+  specialExpenses: "Sonderausgaben",
+  taxCredit: "Steuerermäßigung",
+};
+
 export const SIMPLIFICATIONS = [
   "Ein Schritt je Jahr, nur Kredite werden monatlich gerechnet.",
   "Basisplan und Szenarien rechnen jedes Jahr mit derselben Rendite. Nur die Simulation lässt Renditen und Inflation schwanken.",
   "In der Simulation wächst das Geld in der Hälfte der Verläufe schneller als angenommen, in der anderen langsamer. Schlechte Aktienjahre folgen zufällig aufeinander, extreme Einbrüche sind eher zu selten.",
-  "Steuerrecht von heute, ohne Kirchensteuer, Kinderfreibetrag und Betreuungskosten.",
+  "Steuerrecht von heute, ohne Kirchensteuer. Steuererstattungen zählen schon in dem Jahr, für das sie gelten.",
+  "Kindergeld oder Kinderfreibetrag, je nachdem, was günstiger ist. Alle Erwachsenen im Plan gelten als Eltern der Kinder, jedem Elternteil steht die Hälfte zu.",
   "Jede Person spart nur, was nach ihren eigenen Ausgaben übrig bleibt, höchstens die geplanten Sparraten.",
   "Entnommen wird erst vom Konto, dann aus den Depots. Haus und Firma zählen nur nach einem Verkauf.",
   "Eine Entnahmeregel gilt ab dem ersten vollen Jahr, in dem alle Erwachsenen in Rente sind, und zählt nach Steuern auf Verkäufe. Einmalige Zahlungen kommen zusätzlich aus dem Vermögen.",

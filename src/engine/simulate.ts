@@ -347,7 +347,11 @@ export function simulate(plan: Plan, returns: ReturnSeries, options: SimulationO
       const retired = retirement.get(p.id)!;
       const works = (m: number) => m < retired && !isLost(p, m);
       const benefitMonths = countMonths(year, (m) => m < retired && isLost(p, m)?.disabilityBenefits === true);
-      let deductions = tv.specialExpensesAllowance * taxIndex;
+      const relief = (type: Adult["taxRelief"][number]["type"], months = 12) =>
+        p.taxRelief
+          .filter((x) => x.type === type)
+          .reduce((s, x) => s + (x.annualAmount * price * Math.min(months, monthsInYear(year, -Infinity, x.end ? at(x.end) : Infinity))) / 12, 0);
+      let deductions = Math.max(tv.specialExpensesAllowance * taxIndex, relief("specialExpenses"));
       let taxable = 0;
       let oneOffTaxable = saleTaxable.get(p.id) ?? 0;
       let pensionTaxable = 0;
@@ -513,7 +517,8 @@ export function simulate(plan: Plan, returns: ReturnSeries, options: SimulationO
       // Taxable income
       const statutoryTotal = hasFullInsurance ? Math.min(flow.employment, sv.pensionCeiling * wageIndex) * sv.pensionRate : 0;
       deductions += healthDeductible + Math.min(ruerupPaid, Math.max(0, tv.ruerupMaximum * wageIndex - statutoryTotal));
-      const taxableSalary = (gross: NominalEuro) => Math.max(0, gross - tv.employeeAllowance * taxIndex);
+      const workExpenses = Math.max(tv.employeeAllowance * taxIndex, relief("workExpenses", employedMonths));
+      const taxableSalary = (gross: NominalEuro) => Math.max(0, gross - workExpenses);
       taxable += taxableSalary(flow.employment - bonus);
       oneOffTaxable += taxableSalary(flow.employment) - taxableSalary(flow.employment - bonus);
       taxable += Math.max(0, pensionTaxable - tv.pensionerAllowance * taxIndex);
@@ -524,6 +529,7 @@ export function simulate(plan: Plan, returns: ReturnSeries, options: SimulationO
         lumpSumCapital,
         taxable: Math.max(0, taxable + oneOffTaxable - deductions),
         regularTaxable: Math.max(0, taxable - deductions),
+        credits: relief("taxCredit"),
         allowance: tv.saverAllowance * taxIndex,
         /** Everyday expenses, which a withdrawal rule can change. */
         everyday: 0,
@@ -538,8 +544,18 @@ export function simulate(plan: Plan, returns: ReturnSeries, options: SimulationO
     }
 
     // --- Taxes ----------------------------------------------------------------------------
+    // Each parent has half of the allowances and of the Kindergeld, a widowed parent has both halves.
+    const halves = adults.length === 2 && living.length === 1 ? 2 : 1;
+    const childRelief = children.flatMap((c) => {
+      const months = monthsInYear(year, parseMonth(c.birthMonth), monthAfterAge(c, c.childBenefitUntilAge));
+      if (months === 0) return [];
+      return { allowance: (tv.childAllowance * taxIndex * halves * months) / 12, benefit: (tv.childBenefit * taxIndex * halves * months) / 2 };
+    });
+    const credits = facts.map((x) => x.credits);
     const taxesOn = (incomes: NominalEuro[]) =>
-      married ? jointTaxShares(incomes, tv, taxIndex) : incomes.map((x) => assessedTax([x], tv, taxIndex));
+      married
+        ? jointTaxShares(incomes, tv, taxIndex, { children: childRelief, credits: credits[0]! + credits[1]! })
+        : incomes.map((x, i) => assessedTax([x], tv, taxIndex, { children: childRelief, credits: credits[i]! }));
     const taxes = taxesOn(facts.map((x) => x.taxable));
     const regularTaxes = taxesOn(facts.map((x) => x.regularTaxable));
     facts.forEach((x, i) => {

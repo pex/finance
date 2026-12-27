@@ -79,8 +79,12 @@ compare rules by the leanest year as well.
 - Withdrawal rules start with the first full year in which all adults are retired. Rates count after tax on sales.
   One-off payments, inheritance tax and taxes on one-off income come on top of the budget.
 - Simulated stock returns are independent from year to year and extreme crashes are rather too rare. Life spans are fixed.
-- Current tax law, thresholds move with `tax-indexation`. No church tax.
-- No child tax allowance and no deduction of childcare costs, so the tax is rather too high.
+- Current tax law, thresholds move with `tax-indexation`. No church tax. Tax refunds count in the year they are for.
+- Kindergeld or child tax allowance (Kinderfreibetrag), whichever is better, until `childBenefitUntilAge`. All adults
+  count as parents and get half each, the survivor both halves. The comparison uses the statutory Kindergeld, the income
+  itself stays an entry in `cashflows`.
+- Work expenses, special expenses and tax credits only as entered in `taxRelief`. Legal limits are not checked, so enter
+  the deductible part, for example 80 % of childcare costs.
 - Capital income is always taxed at the flat rate (Abgeltungsteuer), without Günstigerprüfung (the option to use the
   personal rate if lower) and without offsetting losses. Average cost basis instead of first in, first out.
   Children's depots are tax-free.
