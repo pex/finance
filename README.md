@@ -23,6 +23,9 @@ The start screen copies a prompt for any AI assistant. It points to `plan-anleit
 with the interview, the rules, the example plan and the JSON Schema. The build creates it from `src/guide/plan-guide.md`,
 `examples/plan.json` and `src/schema.ts`. If the app rejects a file, it offers the error as a prompt as well.
 
+## Licenses of the packages
+The build collects the licenses of all bundled packages and the font in `lizenzen.txt`, linked from the start screen.
+
 ## Deployment
 Every push to `main` is checked and then deployed to GitHub Pages (`.github/workflows/pages.yml`).
 

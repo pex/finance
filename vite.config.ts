@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { defineConfig } from "vitest/config";
 import { planGuide } from "./src/guide/guide.ts";
 import { GUIDE_FILE } from "./src/ui/ai.ts";
+import { LICENSES_FILE } from "./src/ui/labels.ts";
 
 const CSP = [
   "default-src 'none'",
@@ -21,7 +22,8 @@ const guide = () => planGuide(read("src/guide/plan-guide.md"), read("examples/pl
 export default defineConfig({
   // Relative paths: the site is served from /finance/, maybe from its own domain later.
   base: "./",
-  build: { target: "es2023", assetsInlineLimit: 0, modulePreload: { polyfill: false } },
+  // The licenses of the bundled packages ask to be passed on with them. Vite collects them, the font included.
+  build: { license: { fileName: LICENSES_FILE }, target: "es2023", assetsInlineLimit: 0, modulePreload: { polyfill: false } },
   plugins: [
     solid(),
     {

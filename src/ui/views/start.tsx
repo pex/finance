@@ -5,6 +5,7 @@ import { planSchema, type Plan } from "../../schema.ts";
 import { day } from "../format.ts";
 import type { PlanFile } from "../main.tsx";
 import { fixPrompt, GUIDE_FILE, startPrompt } from "../ai.ts";
+import { LICENSES_FILE } from "../labels.ts";
 import { CopyButton } from "../parts.tsx";
 import { forget, recall, remember } from "../storage.ts";
 
@@ -107,6 +108,7 @@ export function Start(props: { loaded: PlanFile | null; open: (file: PlanFile) =
           <p class="muted small">Diese App sendet nichts ins Netz. Was du einer KI schreibst, verarbeitet aber deren Anbieter. Lass Kontonummern und Steuernummern weg.</p>
         </details>
         <button class="button example" onClick={openExample}>Beispielplan ansehen</button>
+        <a class="licenses" href={LICENSES_FILE}>Lizenzen</a>
       </main>
     </div>
   );
