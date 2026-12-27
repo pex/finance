@@ -3,6 +3,7 @@ import { loanYear, type LoanState } from "../engine/loans/schedule.ts";
 import { ageAtYearEnd, monthAfterAge, resolveMoment } from "../engine/time.ts";
 import { applyScenarios } from "../scenario.ts";
 import { euro, thousands } from "./format.ts";
+import type { Simulation } from "../engine/montecarlo.ts";
 import type { Adult, Plan, PositionOf, Scenario, Shares } from "../schema.ts";
 
 export const adultsOf = (plan: Plan) => plan.persons.filter((p): p is Adult => p.role === "adult");
@@ -15,6 +16,8 @@ export const isChild = (plan: Plan, who: string) => childrenOf(plan).some((c) =>
 
 /** The stock shown by the curve: a child's own depot, otherwise what may cover retirement. */
 export const curveValue = (row: Row, child: boolean) => (child ? row.liquid + row.reserved : row.liquid);
+
+const capitalize = (text: string) => text[0]!.toUpperCase() + text.slice(1);
 
 /** A point in time by age. The household names every adult still alive then. */
 function untilAge(plan: Plan, who: string, year: number): string {
@@ -38,7 +41,7 @@ export const statusOf = (m: Metrics): Status => (m.lastsUntil !== null ? "runsOu
 export function statusDetail(plan: Plan, who: string, m: Metrics): string {
   const status = statusOf(m);
   if (status === "lasts") return "Bis zum Ende des Plans";
-  if (status === "runsOut") return m.lastsUntil! < plan.household.firstYear ? `Reicht schon ${plan.household.firstYear} nicht` : `Reicht${reachEnding(plan, who, m.lastsUntil!)} (${m.lastsUntil})`;
+  if (status === "runsOut") return m.lastsUntil! < plan.household.firstYear ? `Schon ab ${plan.household.firstYear}` : `${capitalize(untilAge(plan, who, m.lastsUntil!))} (${m.lastsUntil})`;
   const person = adultsOf(plan).find((p) => p.id === who);
   return `Ab ${person ? `dem Alter von ${ageAtYearEnd(person, m.tightFrom!)}` : agesAt(plan, m.tightFrom!)} (${m.tightFrom})`;
 }
@@ -72,8 +75,7 @@ export function reachPhrase(plan: Plan, who: string, m: Metrics): string {
 }
 
 export function reachSentence(plan: Plan, who: string, m: Metrics): string {
-  const savings = savingsOf(plan, who);
-  return `${savings[0]!.toUpperCase()}${savings.slice(1)} reicht${reachPhrase(plan, who, m)}.`;
+  return `${capitalize(savingsOf(plan, who))} reicht${reachPhrase(plan, who, m)}.`;
 }
 
 /** How long the savings last, for table cells. */
@@ -126,6 +128,8 @@ export function togetherText(plan: Plan, who: string, m: Metrics): string | null
   if ((together.lastsUntil ?? Infinity) <= m.lastsUntil) return null;
   return `Zusammen mit ${partner.name} reicht es${reachPhrase(plan, "all", together)}`;
 }
+
+export const incomeOf = (r: Row) => r.employment + r.otherIncome + r.statutoryPension + r.privatePension + r.disabilityBenefit;
 
 export function withEquityReturn(plan: Plan, delta: number): Plan {
   return { ...plan, assumptions: plan.assumptions.map((a) => (a.id === "return-equity" ? { ...a, value: a.value + delta } : a)) };
@@ -292,3 +296,19 @@ function hasFinalPayment(plan: Plan, loan: PositionOf<"loan">, maturityYear: num
 }
 
 export { metrics, project, type Metrics, type Row };
+
+/** What the simulation says about a view. Children are judged by their depot at 18, in the year grownIn. */
+export function safetyText(plan: Plan, who: string, s: Simulation, grownIn?: number): { title: string; detail: string } {
+  if (isChild(plan, who)) {
+    const grown = s.years.find((y) => y.year === grownIn);
+    return { title: grown ? `Mit 18 sind es in 80 von 100 Fällen ${thousands(grown[10])} bis ${thousands(grown[90])}.` : "So kann sich das Depot entwickeln.", detail: "" };
+  }
+  const { firstYear, withdrawal } = plan.household;
+  const low = s.lowLastsUntil;
+  const lean = withdrawal.rule !== "need" && s.leanest
+    ? `Gemeint ist der Mindestbedarf, ${Math.round(withdrawal.minimumShare * 100)} % der geplanten Ausgaben. Im knappsten Jahr sind in der Mitte der Fälle ${Math.round(s.leanest.median * 100)} % gedeckt. `
+    : "";
+  const worst = low === null ? "Selbst in den schlechtesten 10 von 100 Fällen reicht es bis zum Ende des Plans. "
+    : `In den schlechtesten 10 von 100 Fällen reicht es${low < firstYear ? ` schon ${firstYear} nicht` : `${reachEnding(plan, who, low, "höchstens")} (${low})`}. `;
+  return { title: `In ${outOf100(s)} von 100 Fällen reicht ${savingsOf(plan, who)}.`, detail: lean + worst };
+}

@@ -1,0 +1,28 @@
+import { createSignal, Errored, For, Loading, onCleanup, type Element } from "solid-js";
+
+/** Shows the fallback until a calculation in the background is done. With `on`, also after every change of that value. */
+export const Waiting = (props: { fallback: Element; failed: Element; on?: unknown; children: Element }) => (
+  <Errored fallback={props.failed}>
+    <Loading fallback={props.fallback} on={props.on}>{props.children}</Loading>
+  </Errored>
+);
+
+/** The width of an element in whole pixels, 0 until it is on the page. */
+export function createWidth(): [width: () => number, measure: (element: HTMLElement) => void] {
+  const [width, setWidth] = createSignal(0);
+  const observer = new ResizeObserver(([entry]) => setWidth(Math.floor(entry!.contentRect.width)));
+  onCleanup(() => observer.disconnect());
+  return [width, (element) => observer.observe(element)];
+}
+
+export const Chevron = (props: { size: number; strokeWidth: number }) => (
+  <svg aria-hidden="true" width={props.size} height={props.size} viewBox="0 0 16 16">
+    <path d="M3.5 6L8 10.5L12.5 6" fill="none" stroke="currentColor" stroke-width={props.strokeWidth} stroke-linecap="round" stroke-linejoin="round" />
+  </svg>
+);
+
+export const Legend = (props: { items: { mark: "line" | "band" | "band wide"; name: string }[] }) => (
+  <div class="legend">
+    <For each={props.items}>{(x) => <span><i class={x.mark} />{x.name}</span>}</For>
+  </div>
+);

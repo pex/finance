@@ -49,7 +49,7 @@ export const SURPLUS_LABELS: Record<Plan["household"]["surplusTo"], string> = {
 export const STATUS_LABELS: Record<Status, { name: string; explanation: string }> = {
   lasts: { name: "Trägt", explanation: `Das Ersparte reicht. Im Ruhestand decken Konten und Depots immer mindestens ${TIGHT_YEARS} weitere Jahre.` },
   tight: { name: "Wird knapp", explanation: `Das Ersparte reicht, aber Konten und Depots decken im Ruhestand irgendwann weniger als ${TIGHT_YEARS} weitere Jahre.` },
-  runsOut: { name: "Geht aus", explanation: "Konten und Depots sind vor dem Ende des Plans aufgebraucht." },
+  runsOut: { name: "Reicht nicht", explanation: "Konten und Depots sind vor dem Ende des Plans aufgebraucht." },
 };
 
 export const SIMPLIFICATIONS = [

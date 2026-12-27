@@ -27,5 +27,7 @@ Static web app without a backend. The plan is a JSON file described by `src/sche
 - Calculate in nominal euros. Only `src/engine/index.ts` converts to today's euros.
 - Random numbers only through `normals()` in `src/engine/returns/random.ts`, never `Math.random`.
 - Statutory values and their sources are in `src/engine/tax/values.ts`. Review and extend them every year.
-- UI in `src/ui/`: insert text only through `h()`, never as HTML. Load nothing at runtime, the CSP in the build forbids it.
+- UI in `src/ui/` with Solid 2. Insert text only through JSX, never as HTML. Load nothing at runtime, the CSP in the build forbids it.
+- Solid 1 and React patterns do not apply, see `node_modules/solid-js/CHEATSHEET.md`. Views and most components may destructure props, because a new plan or person opens a new view. Read props that change as `props.x`.
+- Wording and amounts belong in plain modules such as `model.ts` and `cards.ts`, so that they can be tested without a browser.
 - Add new simplifications to the README and `src/ui/labels.ts`.
