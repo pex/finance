@@ -38,3 +38,23 @@ export const Legend = (props: { items: { mark: "line" | "band" | "band wide"; na
     <For each={props.items}>{(x) => <span><i class={x.mark} />{x.name}</span>}</For>
   </div>
 );
+
+/** Copies a text. If the browser refuses, the text appears for copying by hand. */
+export const CopyButton = (props: { text: () => string; primary?: boolean; children: Element }) => {
+  const [state, setState] = createSignal<"idle" | "copied" | "refused">("idle");
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(props.text());
+      setState("copied");
+    } catch {
+      setState("refused");
+    }
+  };
+  return (
+    <>
+      <button class={["button", { primary: props.primary === true }]} onClick={() => void copy()}>{state() === "copied" ? "Kopiert" : props.children}</button>
+      <span class="visually-hidden" role="status">{state() === "copied" && "In die Zwischenablage kopiert"}</span>
+      {state() === "refused" && <textarea class="copy-text" readonly rows="8" aria-label="Text zum Kopieren" onFocus={(e) => e.currentTarget.select()}>{props.text()}</textarea>}
+    </>
+  );
+};

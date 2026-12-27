@@ -55,6 +55,15 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; background: var(--sky
 .example { align-self: center; border-color: transparent; font-weight: 600; }
 .problem { background: #fff0c4; border-radius: 20px; padding: 18px 24px; }
 .problem pre { margin: 8px 0 0; max-height: 240px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
+.problem .button { margin-top: 14px; }
+.with-ai { display: block; }
+.with-ai summary { font-weight: 600; cursor: pointer; }
+.with-ai ol { margin: 14px 0; padding-left: 22px; }
+.with-ai li { margin-bottom: 6px; }
+.with-ai .button { width: 100%; }
+.with-ai p { margin-top: 12px; }
+.copy-text { width: 100%; margin-top: 12px; padding: 10px; border: 1px solid #8fa5bc; border-radius: 12px; font: inherit; font-size: 14px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* Overview */
 .hero { background: var(--sky); border-radius: 24px; padding: 36px 40px; }

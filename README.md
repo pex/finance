@@ -18,6 +18,11 @@ follow the planned expenses or one of three rules.
 Requires Node 26 (22.18 or later works). The app itself is in German, including the validation messages it shares
 with the command line. Real plans do not belong in this repo.
 
+## Creating a plan with an AI
+The start screen copies a prompt for any AI assistant. It points to `plan-anleitung.txt` next to the app, a German guide
+with the interview, the rules, the example plan and the JSON Schema. The build creates it from `src/guide/plan-guide.md`,
+`examples/plan.json` and `src/schema.ts`. If the app rejects a file, it offers the error as a prompt as well.
+
 ## Deployment
 Every push to `main` is checked and then deployed to GitHub Pages (`.github/workflows/pages.yml`).
 

@@ -23,6 +23,7 @@ Static web app without a backend. The plan is a JSON file described by `src/sche
 - Pull requests: no first names and no links to Claude.
 - Descriptive branch names such as `add-monte-carlo`, without tool names or ids.
 - `npm test`, `npm run typecheck`. Run `npm run schema` after schema changes.
+- `src/guide/plan-guide.md` tells other AIs how to write a plan. Add new fields that need explaining, and every new rule from `superRefine` in `src/schema.ts`.
 - `src/engine/` imports no packages and does not modify the plan.
 - Calculate in nominal euros. Only `src/engine/index.ts` converts to today's euros.
 - Random numbers only through `normals()` in `src/engine/returns/random.ts`, never `Math.random`.
