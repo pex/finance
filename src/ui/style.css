@@ -122,6 +122,16 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; background: var(--sky
 .sankey .flow-row > span { display: flex; justify-content: space-between; gap: 12px; }
 .sankey .flow-row i { display: block; height: 10px; min-width: 2px; border-radius: 3px; margin-top: 3px; }
 
+/* Amounts glide to their new size when the year changes. Safari cannot animate streams, so there the whole diagram jumps. */
+@media (prefers-reduced-motion: no-preference) {
+  .bar > div, .flow-row i { transition: width 0.3s ease-out; }
+  @supports (d: path("M0 0")) {
+    .sankey .stream { transition: d 0.3s ease-out, opacity 0.15s; }
+    .sankey svg rect { transition: y 0.3s ease-out, height 0.3s ease-out; }
+    .sankey svg text { transition: transform 0.3s ease-out; }
+  }
+}
+
 /* Scenarios */
 .hero:not(.first-tab) h1 { font-size: 32px; }
 .hero.first-tab { border-top-left-radius: 24px; }

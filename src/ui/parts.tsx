@@ -2,9 +2,13 @@ import { createSignal, Errored, For, Loading, onCleanup, type Element } from "so
 
 /** Shows the fallback until a calculation in the background is done. With `on`, also after every change of that value. */
 export const Waiting = (props: { fallback: Element; failed: Element; on?: unknown; children: Element }) => (
-  <Errored fallback={props.failed}>
-    <Loading fallback={props.fallback} on={props.on}>{props.children}</Loading>
-  </Errored>
+  <Loading fallback={props.fallback} on={props.on}>
+    <Errored fallback={props.failed}>{props.children}</Errored>
+  </Loading>
+);
+
+export const SimulationFailed = (props: { retry: () => void }) => (
+  <p>Die Simulation ließ sich nicht berechnen. <button class="jump" onClick={() => props.retry()}>Noch einmal versuchen</button></p>
 );
 
 /** The width of an element in whole pixels, 0 until it is on the page. */

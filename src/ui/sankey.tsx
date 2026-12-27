@@ -1,4 +1,4 @@
-import { For } from "solid-js";
+import { createMemo, For, Match, Switch } from "solid-js";
 import { INK } from "./colors.ts";
 import { euro } from "./format.ts";
 import type { FlowItem, MoneyFlows } from "./flows.ts";
@@ -67,7 +67,7 @@ function layout({ sources, uses, total }: MoneyFlows) {
     height,
     middle,
     sources: pack(sources.map((item, i) => ({ item, box: center(stacked.boxes[i]!, stacked.end) })), middle.y) satisfies Placed[],
-    groups: pack(groups.map((g) => ({ color: g.color, items: g.items, boxes: g.boxes, box: center(g.box, usesHeight) })), middle.y).map((g) => ({
+    groups: pack(groups.map((g) => ({ name: g.name, color: g.color, items: g.items, boxes: g.boxes, box: center(g.box, usesHeight) })), middle.y).map((g) => ({
       ...g, items: pack(g.items.map((item, i) => ({ item, box: center(g.boxes[i]!, usesHeight) })), g.box.y) satisfies Placed[],
     })),
   };
@@ -82,67 +82,79 @@ const Stream = (props: { from: [x: number, y: number]; to: [x: number, y: number
   return <path class="stream" d={d()} fill={props.color} />;
 };
 const Node = (props: { x: number; box: Box; color: string }) => <rect x={props.x} y={props.box.y} width={NODE} height={Math.max(1, props.box.height)} rx="2" fill={props.color} />;
+// Moved by a transform, because the position of a text cannot be animated otherwise.
 const Label = (props: { x: number; box: Box; item: FlowItem; anchor: "start" | "end" }) => (
-  <text x={props.x} y={props.box.y + props.box.height / 2} text-anchor={props.anchor} dominant-baseline="central">{props.item.name} <tspan>{euro(props.item.value)}</tspan></text>
+  <text style={{ transform: `translate(${props.x}px, ${props.box.y + props.box.height / 2}px)` }} text-anchor={props.anchor} dominant-baseline="central">{props.item.name} <tspan>{euro(props.item.value)}</tspan></text>
 );
 
 /** Every amount links to the assumptions behind it. */
 const href = (item: FlowItem) => `#annahmen/${item.target}`;
 const linkLabel = (item: FlowItem) => `${item.name}, ${euro(item.value)} im Monat, zu den Annahmen`;
 
-function Wide({ flows, width }: { flows: MoneyFlows; width: number }) {
-  const { height, middle, sources, groups } = layout(flows);
-  const right = width - RIGHT - NODE;
-  const hub = LEFT + (right - LEFT) * 0.3;
-  const group = LEFT + (right - LEFT) * 0.58;
+// The lists below are keyed by name. An amount keeps its elements from year to year, so it glides to its new size.
+const byName = (x: { name: string }) => x.name;
+const byItem = (x: Placed) => x.item.name;
+
+function Wide(props: { flows: MoneyFlows; width: number }) {
+  const all = createMemo(() => layout(props.flows));
+  const right = () => props.width - RIGHT - NODE;
+  const hub = () => LEFT + (right() - LEFT) * 0.3;
+  const group = () => LEFT + (right() - LEFT) * 0.58;
   // Links need a <g> around them: on its own, Solid would create <a> as an HTML element.
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} height={height} role="group" aria-label={`Geldflüsse im Monat, zusammen ${euro(flows.total)}`}>
-      <For each={sources}>
-        {({ item, box, y }) => (
-          <g><a href={href(item)} aria-label={linkLabel(item)}>
-            <Stream from={[LEFT + NODE, box.y]} to={[hub, y]} height={box.height} color={item.color} />
-            <Node x={LEFT} box={box} color={item.color} />
-            <Label x={LEFT - 10} box={box} item={item} anchor="end" />
+    <svg viewBox={`0 0 ${props.width} ${all().height}`} height={all().height} role="group" aria-label={`Geldflüsse im Monat, zusammen ${euro(props.flows.total)}`}>
+      <For each={all().sources} keyed={byItem}>
+        {(s) => (
+          <g><a href={href(s().item)} aria-label={linkLabel(s().item)}>
+            <Stream from={[LEFT + NODE, s().box.y]} to={[hub(), s().y]} height={s().box.height} color={s().item.color} />
+            <Node x={LEFT} box={s().box} color={s().item.color} />
+            <Label x={LEFT - 10} box={s().box} item={s().item} anchor="end" />
           </a></g>
         )}
       </For>
-      <For each={groups}>
+      <For each={all().groups} keyed={byName}>
         {(g) => (
           <g>
-            <Stream from={[hub + NODE, g.y]} to={[group, g.box.y]} height={g.box.height} color={g.color} />
-            <For each={g.items}>
-              {({ item, box, y }) => (
-                <g><a href={href(item)} aria-label={linkLabel(item)}>
-                  <Stream from={[group + NODE, y]} to={[right, box.y]} height={box.height} color={item.color} />
-                  <Node x={right} box={box} color={item.color} />
-                  <Label x={right + NODE + 10} box={box} item={item} anchor="start" />
+            <Stream from={[hub() + NODE, g().y]} to={[group(), g().box.y]} height={g().box.height} color={g().color} />
+            <For each={g().items} keyed={byItem}>
+              {(u) => (
+                <g><a href={href(u().item)} aria-label={linkLabel(u().item)}>
+                  <Stream from={[group() + NODE, u().y]} to={[right(), u().box.y]} height={u().box.height} color={u().item.color} />
+                  <Node x={right()} box={u().box} color={u().item.color} />
+                  <Label x={right() + NODE + 10} box={u().box} item={u().item} anchor="start" />
                 </a></g>
               )}
             </For>
-            <Node x={group} box={g.box} color={g.color} />
+            <Node x={group()} box={g().box} color={g().color} />
           </g>
         )}
       </For>
-      <Node x={hub} box={middle} color={INK} />
+      <Node x={hub()} box={all().middle} color={INK} />
     </svg>
   );
 }
 
-function Narrow({ flows }: { flows: MoneyFlows }) {
-  const Bar = ({ item }: { item: FlowItem }) => (
-    <a class="flow-row" href={href(item)} aria-label={linkLabel(item)}>
-      <span><span>{item.name}</span><strong>{euro(item.value)}</strong></span>
-      <i style={{ width: `${(item.value / Math.max(1, flows.total)) * 100}%`, background: item.color }} />
+function Narrow(props: { flows: MoneyFlows }) {
+  const Bar = (bar: { item: FlowItem }) => (
+    <a class="flow-row" href={href(bar.item)} aria-label={linkLabel(bar.item)}>
+      <span><span>{bar.item.name}</span><strong>{euro(bar.item.value)}</strong></span>
+      <i style={{ width: `${(bar.item.value / Math.max(1, props.flows.total)) * 100}%`, background: bar.item.color }} />
     </a>
   );
-  const blocks = [{ name: "Woher es kommt", value: flows.total, items: flows.sources }, ...flows.uses];
+  const blocks = () => [{ name: "Woher es kommt", value: props.flows.total, items: props.flows.sources }, ...props.flows.uses];
   return (
     <div>
-      <For each={blocks}>
-        {(b) => b.items.length === 1 && b.items[0]!.name === b.name
-          ? <div class="single"><Bar item={b.items[0]!} /></div>
-          : <div><h3><span>{b.name}</span><span>{euro(b.value)}</span></h3><For each={b.items}>{(item) => <Bar item={item} />}</For></div>}
+      <For each={blocks()} keyed={byName}>
+        {(b) => {
+          /** A group with one amount of the same name needs no heading. */
+          const single = () => b().items.length === 1 && b().items[0]!.name === b().name;
+          return (
+            <div class={{ single: single() }}>
+              {!single() && <h3><span>{b().name}</span><span>{euro(b().value)}</span></h3>}
+              <For each={b().items} keyed={byName}>{(item) => <Bar item={item()} />}</For>
+            </div>
+          );
+        }}
       </For>
     </div>
   );
@@ -150,10 +162,12 @@ function Narrow({ flows }: { flows: MoneyFlows }) {
 
 export function Sankey(props: { flows: MoneyFlows }) {
   const [width, measure] = createWidth();
-  const diagram = () => {
-    const [flows, w] = [props.flows, width()];
-    if (w === 0) return null;
-    return w < NARROW ? <Narrow flows={flows} /> : <Wide flows={flows} width={w} />;
-  };
-  return <div class="sankey" ref={measure}>{diagram()}</div>;
+  return (
+    <div class="sankey" ref={measure}>
+      <Switch>
+        <Match when={width() >= NARROW}><Wide flows={props.flows} width={width()} /></Match>
+        <Match when={width() > 0}><Narrow flows={props.flows} /></Match>
+      </Switch>
+    </div>
+  );
 }
