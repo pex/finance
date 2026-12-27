@@ -174,7 +174,8 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; background: var(--sky
 
 /* Amounts glide to their new size when the year changes. Safari cannot animate streams, so there the whole diagram jumps. */
 @media (prefers-reduced-motion: no-preference) {
-  a, button, summary, .button, .who, select { transition: color 0.15s, background-color 0.15s, border-color 0.15s; }
+  /* Tabs switch at once: between two colors, a fade would look like a flicker. */
+  a:not(nav a), button, summary, .button, .who, select { transition: color 0.15s, background-color 0.15s, border-color 0.15s; }
   .bar > div, .flow-row i { transition: width 0.3s ease-out; }
   .variant-curve { transition: opacity 0.2s; }
   @supports (d: path("M0 0")) {
