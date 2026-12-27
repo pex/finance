@@ -1,5 +1,8 @@
 import solid from "@solidjs/vite-plugin";
+import { readFileSync } from "node:fs";
 import { defineConfig } from "vitest/config";
+import { planGuide } from "./src/guide/guide.ts";
+import { GUIDE_FILE } from "./src/ui/ai.ts";
 
 const CSP = [
   "default-src 'none'",
@@ -11,6 +14,9 @@ const CSP = [
   "form-action 'none'",
   "base-uri 'none'",
 ].join("; ");
+
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+const guide = () => planGuide(read("src/guide/plan-guide.md"), read("examples/plan.json"));
 
 export default defineConfig({
   // Relative paths: the site is served from /finance/, maybe from its own domain later.
@@ -25,6 +31,18 @@ export default defineConfig({
       transformIndexHtml: () => [
         { tag: "meta", attrs: { "http-equiv": "Content-Security-Policy", content: CSP }, injectTo: "head-prepend" },
       ],
+    },
+    {
+      name: "plan-guide",
+      generateBundle() {
+        this.emitFile({ type: "asset", fileName: GUIDE_FILE, source: guide() });
+      },
+      configureServer(server) {
+        server.middlewares.use(`/${GUIDE_FILE}`, (_, response) => {
+          response.setHeader("Content-Type", "text/plain; charset=utf-8");
+          response.end(guide());
+        });
+      },
     },
   ],
   test: { include: ["tests/**/*.test.ts"] },
