@@ -14,7 +14,7 @@ It calculates with fixed assumptions. Simulations and withdrawal strategies are 
     node cli.ts diff examples/plan.json --scenario return-low
     node cli.ts diff old.json new.json
 
-Requires Node 24 (22.18 or later works). The app itself is in German, including the validation messages it shares
+Requires Node 26 (22.18 or later works). The app itself is in German, including the validation messages it shares
 with the command line. Real plans do not belong in this repo.
 
 ## Deployment
