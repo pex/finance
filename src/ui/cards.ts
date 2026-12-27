@@ -1,5 +1,6 @@
 import { BLUE, GREEN, LIGHT, RED, YELLOW } from "./colors.ts";
-import { euro, thousands } from "./format.ts";
+import { moneyFlows } from "./flows.ts";
+import { difference, euro, short, thousands } from "./format.ts";
 import * as M from "./model.ts";
 import type { Plan } from "../schema.ts";
 
@@ -82,4 +83,74 @@ export function savingsCard(plan: Plan, who: string): CardData {
     parts: plan.cashflows.filter((c) => c.concerns === who).map((c) => ({ name: c.name, value: c.monthlyAmount, color: c.direction === "income" ? GREEN : YELLOW })),
     notes: ["Beträge aus dem Plan. Wann sie gelten, steht unter Annahmen."],
   };
+}
+
+// --- The selected year -----------------------------------------------------------------------
+
+/** Speaks to the household, and about a single person. */
+export const yearTitle = (plan: Plan, who: string, year: number) =>
+  `${who !== "all" ? M.genitive(M.personName(plan, who)) : M.adultsOf(plan).length > 1 ? "Euer" : "Dein"} Jahr ${year}`;
+
+/** What the sign above the curve says about a year. */
+export interface Sign {
+  when: string;
+  values: { kind: "only" | "base" | "variant" | "delta"; name?: string; text: string }[];
+}
+
+export function yearSign(plan: Plan, who: string, base: M.Row, variant?: M.Row): Sign {
+  const child = M.isChild(plan, who);
+  const ages = plan.persons
+    .filter((p) => (who === "all" ? p.role === "adult" : p.id === who))
+    .filter((p) => p.role === "child" || base.ages[p.id]! <= p.planningAge)
+    .map((p) => base.ages[p.id]!);
+  const when = [String(base.year), ages.length > 0 && `${ages.join(" und ")} ${ages.at(-1) === 1 ? "Jahr" : "Jahre"}`].filter(Boolean).join(" · ");
+  const value = M.curveValue(base, child);
+  if (!variant) return { when, values: [{ kind: "only", text: short(value) }] };
+  const other = M.curveValue(variant, child);
+  return {
+    when,
+    values: [
+      { kind: "base", name: "Basisplan", text: short(value) },
+      { kind: "variant", name: "Variante", text: short(other) },
+      { kind: "delta", text: difference(other - value, short) },
+    ],
+  };
+}
+
+export interface ComparedAmount {
+  name: string;
+  detail?: string;
+  base: string;
+  variant: string;
+  /** Null if both are the same. */
+  difference: string | null;
+}
+
+/** One year in the plan and in the variant. The amounts per month add up as in the diagram of the money flows. */
+export function compareYear(plan: Plan, who: string, base: M.Row, variant: M.Row): ComparedAmount[] {
+  const child = M.isChild(plan, who);
+  const amounts = (row: M.Row) => {
+    const { uses } = moneyFlows(row, plan.household.surplusTo);
+    const to = (...names: string[]) => uses.filter((g) => names.includes(g.name)).reduce((s, g) => s + g.value, 0);
+    return {
+      income: M.incomeOf(row) / 12, drawn: (row.withdrawals + row.withdrawalTax) / 12, missing: row.shortfall / 12,
+      spent: to("Wohnen und Kredite", "Alltag", "Kinder"), taxes: to("Steuern und Abgaben"), saved: to("Vorsorge und Sparen"),
+      stock: M.curveValue(row, child),
+    };
+  };
+  const [a, b] = [amounts(base), amounts(variant)];
+  const line = (name: string, key: keyof typeof a, detail?: string, unit = 1): ComparedAmount => {
+    const [x, y] = [Math.round(a[key] / unit) * unit, Math.round(b[key] / unit) * unit];
+    return { name, detail, base: euro(x), variant: euro(y), difference: x === y ? null : difference(y - x, euro) };
+  };
+  if (child) return [line("Depot am Jahresende", "stock", undefined, 1_000)];
+  return [
+    line("Einnahmen", "income", "im Monat"),
+    line("Aus dem Ersparten", "drawn", "im Monat"),
+    ...(a.missing + b.missing >= 1 ? [line("Nicht gedeckt", "missing", "im Monat")] : []),
+    line("Ausgaben und Kredite", "spent", "im Monat"),
+    line("Steuern und Abgaben", "taxes", "im Monat"),
+    line("Vorsorge und Sparen", "saved", "im Monat"),
+    line("Erspartes am Jahresende", "stock", undefined, 1_000),
+  ];
 }

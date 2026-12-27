@@ -7,7 +7,7 @@ const LANE = 32;
 /** Below this width the names do not fit side by side. */
 const NARROW = 560;
 /** Points this close to the selected year disappear behind the handle of the slider. */
-const THUMB = 22;
+const THUMB = 16;
 
 /** The slider for the year, with events as points on it. Wide screens name all of them, narrow ones the neighbors. */
 export function Timeline(props: { events: Milestone[]; first: number; last: number; year: number; valueText: string; onYear: (year: number) => void }) {

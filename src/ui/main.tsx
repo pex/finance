@@ -27,6 +27,9 @@ export interface ViewProps {
   /** "all" or the id of a person. */
   who: string;
   setWho: (who: string) => void;
+  /** The year picked in a curve, null before the first pick. Shared by the views. */
+  picked: () => number | null;
+  setPicked: (year: number) => void;
   /** Replaces the plan, e.g. after saving a scenario. */
   replacePlan: (plan: Plan) => void;
 }
@@ -34,6 +37,7 @@ export interface ViewProps {
 function App() {
   const [file, setFile] = createSignal<PlanFile | null>(null);
   const [who, setWho] = createSignal("all");
+  const [picked, setPicked] = createSignal<number | null>(null);
   const [hash, setHash] = createSignal(location.hash);
   // "#annahmen/salary" is the tab "Annahmen", with one group to be shown.
   const tab = createMemo(() => TABS.find((t) => t.hash === hash().split("/")[0]));
@@ -48,6 +52,7 @@ function App() {
   const open = (next: PlanFile) => {
     setFile(next);
     setWho("all");
+    setPicked(null);
     location.hash = TABS[0]!.hash;
   };
 
@@ -58,7 +63,7 @@ function App() {
         const view = createMemo(() => {
           const [View, person] = [tab()?.View, who()];
           return View && (
-            <View plan={plan} who={person}
+            <View plan={plan} who={person} picked={picked} setPicked={setPicked}
               setWho={(next) => { setWho(next); select.focus(); }}
               replacePlan={(next) => setFile({ plan: next, name })} />
           );

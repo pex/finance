@@ -1,7 +1,7 @@
 import { createMemo, createSignal, For, onCleanup, Show, type Element } from "solid-js";
 import type { Simulation } from "../../engine/montecarlo.ts";
 import { formatPlan, planSchema, WITHDRAWAL_RULES, type Plan } from "../../schema.ts";
-import { Chart } from "../chart.tsx";
+import { compareYear, yearSign, yearTitle } from "../cards.ts";
 import { euro, pct, thousands } from "../format.ts";
 import { RULE_LABELS } from "../labels.ts";
 import type { ViewProps } from "../main.tsx";
@@ -9,6 +9,7 @@ import * as M from "../model.ts";
 import { SimulationFailed, Waiting } from "../parts.tsx";
 import { baseSimulation, simulateInWorker } from "../simulation.ts";
 import { StatusLegend, StatusTag } from "../status.tsx";
+import { YearChart } from "../year-chart.tsx";
 
 interface Slider {
   key: string;
@@ -35,7 +36,7 @@ const NOTHING: Choice = { active: [], adjusted: {}, rule: null };
 /** The search for the earliest retirement and the simulation run the plan many times, so they wait until the slider rests. */
 const REST = 250;
 
-export function Scenarios({ plan, who, replacePlan }: ViewProps) {
+export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewProps) {
   const child = M.isChild(plan, who);
   const view = M.viewOf(who);
   const adults = M.adultsOf(plan);
@@ -94,6 +95,17 @@ export function Scenarios({ plan, who, replacePlan }: ViewProps) {
   const variant = createMemo(() => M.applyScenario(plan, scenarioOf(choice())));
   const variantRule = () => variant().household.withdrawal.rule;
   const m = createMemo(() => M.metrics(variant(), view));
+  const rows = createMemo(() => M.project(variant(), view));
+
+  // --- The selected year -----------------------------------------------------------------
+  const year = createMemo(() => Math.min(base.at(-1)!.year, Math.max(base[0]!.year, picked() ?? M.startYear(plan, who))));
+  const baseRow = createMemo(() => base.find((r) => r.year === year())!);
+  // A scenario can shorten a life, then the variant ends earlier.
+  const variantRow = createMemo(() => rows().find((r) => r.year === year()));
+  const events = createMemo(() => [
+    ...M.timelineEvents(variant(), who, base.at(-1)!.year, Math.max(...rows().map((r) => M.curveValue(r, child)))),
+    ...(child ? [] : M.statusEvents(m())),
+  ]);
 
   // --- Calculations that take a while ----------------------------------------------------
   const whenResting = <T,>(run: () => T | Promise<T>): Promise<T> =>
@@ -143,6 +155,10 @@ export function Scenarios({ plan, who, replacePlan }: ViewProps) {
   const money = (n: number | null, f = euro) => (n === null ? "–" : f(n));
   const Line = (props: { name: string; detail?: string; base: Element; variant: Element }) => (
     <tr><th scope="row">{props.name}{props.detail && <span class="muted small">{props.detail}</span>}</th><td>{props.base}</td><td>{props.variant}</td></tr>
+  );
+
+  const Head = () => (
+    <thead><tr><th scope="col">In heutigen Euro</th><th scope="col" class="base">Basisplan</th><th scope="col" class="variant">Variante</th></tr></thead>
   );
 
   // --- Controls ------------------------------------------------------------------------
@@ -201,14 +217,33 @@ export function Scenarios({ plan, who, replacePlan }: ViewProps) {
         {!child && <StatusLegend />}
       </section>
       <div class="split">
+        <div class="comparison">
         <section class="card compare" aria-live="off">
           <h2 class="strong">Vergleich</h2>
           <p class="result">{headline()}</p>
           <p class="soft">{explanation()}</p>
-          <Chart label={headline()} line={base.map(value)} variant={same() ? undefined : M.project(variant(), view).map(value)}
-            events={child ? [] : M.statusEvents(m())} height={340} />
+          <YearChart label={headline()} line={base.map(value)} variant={same() ? undefined : rows().map(value)} height={340}
+            year={year()} sign={yearSign(plan, who, baseRow(), same() ? undefined : variantRow())} events={events()} onYear={setPicked} />
+        </section>
+        <section class="card compare" aria-live="off">
+          <h2 class="strong">{yearTitle(plan, who, year())}</h2>
+          <Show when={variantRow()} fallback={<p>In der Variante endet der Plan vorher.</p>}>
+            {(variantRow) => (
+              <table>
+                <Head />
+                <tbody>
+                  <For each={compareYear(plan, who, baseRow(), variantRow())}>
+                    {(x) => <Line name={x.name} detail={x.detail} base={x.base} variant={<>{x.variant}{x.difference && <span class="difference">{x.difference}</span>}</>} />}
+                  </For>
+                </tbody>
+              </table>
+            )}
+          </Show>
+        </section>
+        <section class="card compare" aria-live="off">
+          <h2 class="strong">Der ganze Plan</h2>
           <table>
-            <thead><tr><th scope="col">In heutigen Euro</th><th scope="col" class="base">Basisplan</th><th scope="col" class="variant">Variante</th></tr></thead>
+            <Head />
             <tbody>
               <Show when={!child} fallback={<Line name="Depot mit 18" base={thousands(M.childAt18(plan, who)?.value ?? 0)} variant={thousands(M.childAt18(variant(), who)?.value ?? 0)} />}>
                 <Line name="Vermögen bei Rentenbeginn" base={money(baseMetrics.assetsAtRetirement, thousands)} variant={money(m().assetsAtRetirement, thousands)} />
@@ -228,6 +263,7 @@ export function Scenarios({ plan, who, replacePlan }: ViewProps) {
           </table>
           {!child && <Waiting fallback="" failed={<SimulationFailed retry={() => setAttempt((n) => n + 1)} />} on={[variant(), attempt()]}>{simulation() && planSimulation() && ""}</Waiting>}
         </section>
+        </div>
         <section class="card adjust" aria-label="Variante anpassen">
           <h2>Variante anpassen</h2>
           <For each={sliders.slice(0, ruleAt)}>{(s) => <Control slider={s} />}</For>
