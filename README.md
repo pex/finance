@@ -48,6 +48,9 @@ amount in the curve (`VISIBLE_SHARE` in `src/ui/model.ts`). Smaller payments cou
 estimate. Assumptions with a source are marked once `asOf` is older than a year.
 
 ## Does the money last?
+The app groups scenarios by the first value or event they change (`topicOf` in `src/ui/scenarios.ts`), so plans need no field
+for it.
+
 Every scenario gets a status, for the assumed returns without fluctuations:
 
 - "Trägt": no shortfall until the end of the plan.

@@ -1,7 +1,7 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { BLUE, INK, ORANGE, YELLOW } from "./colors.ts";
 import type { Sign } from "./cards.ts";
-import { Chart, chartScales, MARGIN_BOTTOM, MARGIN_LEFT, type ChartProps } from "./chart.tsx";
+import { Chart, chartScales, MARGIN_BOTTOM, MARGIN_LEFT, yearsOf, type ChartProps, type Point } from "./chart.tsx";
 import type { Milestone } from "./model.ts";
 import { Chevron, createWidth } from "./parts.tsx";
 import { Timeline } from "./timeline.tsx";
@@ -15,8 +15,8 @@ export function YearChart(props: ChartProps & { events: Milestone[]; year: numbe
   const [preview, setPreview] = createSignal<number | null>(null);
   /** Where the sign stays while its arrows are used, so that they do not move away from the pointer. */
   const [held, setHeld] = createSignal<number | null>(null);
-  const first = () => props.line[0]!.year;
-  const last = () => props.line.at(-1)!.year;
+  const first = () => yearsOf(props)[0];
+  const last = () => yearsOf(props)[1];
   const scales = createMemo(() => chartScales(props, width()));
   const within = (year: number) => Math.min(last(), Math.max(first(), year));
 
@@ -58,6 +58,17 @@ export function YearChart(props: ChartProps & { events: Milestone[]; year: numbe
     pick(yearAt(e));
   };
 
+  const path = (points: Point[]) => points.map((p) => `${scales().x(p.year).toFixed(1)} ${scales().y(p.value).toFixed(1)}`).join("L");
+  /** Without a variant it lies hidden on the line of the plan, so a new one glides away from there. */
+  const second = () => props.variant ?? props.line;
+
+  /** Only the years that both have. */
+  const between = () => {
+    const [a, b] = [props.line, second()];
+    const shared = Math.min(a.length, b.length);
+    return `M${path(a.slice(0, shared))}L${path(b.slice(0, shared).toReversed())}Z`;
+  };
+
   const Marker = (marker: { year: number }) => {
     const dots = () => [
       { point: props.line.find((p) => p.year === marker.year), fill: props.variant ? BLUE : YELLOW },
@@ -87,6 +98,10 @@ export function YearChart(props: ChartProps & { events: Milestone[]; year: numbe
         <Chart label={props.label} line={props.line} bands={props.bands} variant={props.variant} height={props.height} />
         <Show when={width() > 0}>
           <svg aria-hidden="true" width={width()} height={props.height}>
+            <g class="variant-curve" opacity={props.variant ? "1" : "0"}>
+              <path d={between()} fill={ORANGE} opacity="0.14" />
+              <path d={`M${path(second())}`} fill="none" stroke={ORANGE} stroke-width="3.5" stroke-dasharray="9 5" />
+            </g>
             <Show when={preview() !== null && preview() !== props.year}>
               <g opacity="0.35"><Marker year={preview()!} /></g>
             </Show>

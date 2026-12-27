@@ -162,8 +162,11 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; background: var(--sky
 
 /* Amounts glide to their new size when the year changes. Safari cannot animate streams, so there the whole diagram jumps. */
 @media (prefers-reduced-motion: no-preference) {
+  .preset { transition: background 0.15s, border-color 0.15s; }
   .bar > div, .flow-row i { transition: width 0.3s ease-out; }
+  .variant-curve { transition: opacity 0.2s; }
   @supports (d: path("M0 0")) {
+    .variant-curve path { transition: d 0.4s ease-out; }
     .sankey .stream { transition: d 0.3s ease-out, opacity 0.15s; }
     .sankey svg rect { transition: y 0.3s ease-out, height 0.3s ease-out; }
     .sankey svg text { transition: transform 0.3s ease-out; }
@@ -173,13 +176,20 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; background: var(--sky
 /* Scenarios */
 .hero:not(.first-tab) h1 { font-size: 32px; }
 .hero.first-tab { border-top-left-radius: 24px; }
-.presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px; margin-top: 20px; }
-.preset { padding: 16px; border: 2px solid #fff; border-radius: 16px; background: #fff; text-align: left; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
-.preset strong { font-size: 18px; letter-spacing: -0.01em; }
-.preset[aria-pressed="true"] { border-color: #f5b62e; background: #fff0c4; }
-.preset .outcome { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.preset .outcome strong { font-size: 17px; line-height: 1.35; }
+/* The list of scenarios scrolls past the curve, so every click shows its effect right next to it. */
+.workbench { display: grid; grid-template: "choices stage" auto "adjust stage" 1fr / 340px minmax(0, 1fr); gap: 20px 28px; padding: 28px; }
+.choices { grid-area: choices; min-width: 0; }
+.stage { grid-area: stage; align-self: start; position: sticky; top: 12px; }
+.workbench > .fold { grid-area: adjust; align-self: start; }
+.topics { display: flex; flex-direction: column; gap: 14px; margin-top: 16px; }
+.topics h2 { margin-bottom: 6px; font-size: 15px; font-weight: 600; color: var(--soft); }
+.presets { display: flex; flex-direction: column; gap: 4px; }
+.preset { min-height: 44px; padding: 6px 8px 6px 14px; border: 2px solid #fff; border-radius: 12px; background: #fff; font-size: 16px; line-height: 1.25; text-align: left; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.preset:hover { border-color: #a9cdee; }
+.preset[aria-pressed="true"] { border-color: #f5b62e; background: #fff0c4; font-weight: 600; }
+.preset .outcome { flex: none; display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--soft); }
 .status-tag { display: inline-flex; align-items: center; gap: 7px; padding: 2px 12px 2px 9px; border-radius: 14px; font-size: 15px; font-weight: 700; white-space: nowrap; background: #d8eedf; color: #1d5233; }
+.status-tag.icon { position: relative; padding: 6px; }
 .status-tag.tight { background: #fff0c4; color: #5f4300; }
 .status-tag.runsOut { background: #fbdcd0; color: #7d2a0d; }
 .preset[aria-pressed="true"] .status-tag.tight { background: #fff; }
@@ -187,13 +197,11 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; background: var(--sky
 .status-legend { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; align-items: center; margin-top: 20px; font-size: 15px; }
 .status-legend + p { margin-top: 10px; }
 .status-legend dt { justify-self: start; }
-.split { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
-.comparison { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
-.compare { padding: 32px 36px; }
+.split { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 24px; align-items: start; }
+.compare { padding: 24px 28px; }
 .compare .difference { display: block; font-size: 15px; color: #a63f0c; }
-.compare .result { font-size: 28px; line-height: 1.15; font-weight: 700; color: var(--ink); letter-spacing: -0.02em; text-wrap: balance; }
-.compare p { margin: 6px 0 20px; }
-.compare .result { margin: 4px 0 0; }
+.compare .result { font-size: 26px; line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
+.compare .effect { margin-top: 4px; font-size: 18px; font-weight: 600; color: #a63f0c; }
 .compare table { margin-top: 24px; }
 .compare tbody th { font-weight: 400; white-space: normal; width: 32%; }
 .compare tbody th span { display: block; }
@@ -203,7 +211,7 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; background: var(--sky
 .compare td:last-child { font-weight: 700; }
 .compare .base { color: var(--blue); font-weight: 600; }
 .compare .variant { color: #a63f0c; font-weight: 600; }
-.adjust { flex: 1 1 320px; display: flex; flex-direction: column; gap: 18px; }
+.adjust { display: flex; flex-direction: column; gap: 18px; }
 .adjust h2, h2.strong, .card h2.strong { font-size: 19px; font-weight: 700; color: var(--ink); }
 .control { display: flex; flex-direction: column; }
 .control > span { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
@@ -215,7 +223,7 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; background: var(--sky
 .field { display: flex; flex-direction: column; gap: 6px; margin-top: auto; }
 .field input { min-height: 48px; padding: 0 14px; border: 1px solid #8fa5bc; border-radius: 12px; background: #fff; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.actions .button { flex: 1 1 130px; }
+.actions .button { flex: 1 1 200px; }
 .adjust p { margin: 0; }
 
 /* Assumptions */
@@ -245,15 +253,25 @@ h3 { margin: 0; font-size: 16px; font-weight: 600; color: var(--blue); }
 .lines dd { font-size: 18px; font-weight: 700; text-align: right; }
 .simple { margin-top: 8px; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
 
-/* In one column, the sliders come right after the curve they change. */
+/* In one column, the scenarios become a row that scrolls sideways, and the curve stays in sight below it. */
 @media (max-width: 950px) {
-  .comparison { display: contents; }
-  .compare { flex: 1 1 100%; min-width: 0; }
-  .comparison > :not(:first-child) { order: 1; }
+  .workbench { grid-template: "choices" "stage" "adjust" / minmax(0, 1fr); gap: 14px; }
+  .stage { position: static; }
+  .choices .soft { display: none; }
+  .topics { flex-direction: row; gap: 18px; margin: 8px -28px 0; padding: 0 28px 6px; overflow-x: auto; }
+  .topics > div { flex: none; }
+  .topics h2 { position: sticky; left: 0; width: max-content; }
+  .presets { flex-direction: row; gap: 6px; }
+  .preset { white-space: nowrap; }
 }
 @media (max-width: 640px) {
   h1 { font-size: 32px; }
   .hero, .compare { padding: 24px 20px; }
+  .workbench { padding: 16px; }
+  .topics { margin: 8px -16px 0; padding: 0 16px 6px; }
+  .stage { padding: 16px; }
+  .compare .result { font-size: 21px; }
+  .compare .effect { font-size: 16px; }
   .top, #app > main { padding-left: 16px; padding-right: 16px; }
   nav { flex: 1 0 100%; }
   nav a { flex: 1; padding: 0; }

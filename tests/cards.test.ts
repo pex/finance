@@ -38,7 +38,7 @@ it("names the selected year with everyone alive", () => {
   expect(yearSign(plan, "all", rows[0]!).when).toMatch(/^\d{4} · \d+ und \d+ Jahre$/);
   const last = rows.at(-1)!;
   expect(yearSign(plan, "all", last).when.split(" und ")).toHaveLength(plan.persons.filter((p) => p.role === "adult" && last.ages[p.id]! <= p.planningAge).length || 1);
-  expect(yearSign(plan, "all", { ...rows[0]!, liquid: 1_400_000 }, { ...rows[0]!, liquid: 1_150_400 }).values.map((v) => v.text)).toEqual(["1,40 Mio. €", "1,15 Mio. €", "-250 Tsd. €"]);
+  expect(yearSign(plan, "all", { ...rows[0]!, liquid: 1_400_000 }, { variant: { ...rows[0]!, liquid: 1_150_400 } }).values.map((v) => v.text)).toEqual(["1,40 Mio. €", "1,15 Mio. €", "-250 Tsd. €"]);
 });
 
 it("compares a year of plan and variant", () => {
