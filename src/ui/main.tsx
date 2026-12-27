@@ -1,6 +1,6 @@
 import "@fontsource-variable/dm-sans/standard.css";
 import "./style.css";
-import { createMemo, createSignal, flush, For, Show, untrack } from "solid-js";
+import { createMemo, createSignal, flush, For, Show } from "solid-js";
 import { render } from "@solidjs/web";
 import type { Plan } from "../schema.ts";
 import { personName } from "./model.ts";
@@ -40,30 +40,15 @@ function App() {
   const [picked, setPicked] = createSignal<number | null>(null);
   const [hash, setHash] = createSignal(location.hash);
   // "#annahmen/salary" is the tab "Annahmen", with one group to be shown.
-  const tabOf = (address: string) => TABS.find((t) => t.hash === address.split("/")[0]);
-  const tab = createMemo(() => tabOf(hash()));
-  /** The tab in the navigation. It changes at once, while a view takes a moment to calculate. */
-  const [marked, setMarked] = createSignal(untrack(tab));
+  const tab = createMemo(() => TABS.find((t) => t.hash === hash().split("/")[0]));
+  /** Follows the tab, but a click marks the next one before its view is calculated. */
+  const [marked, setMarked] = createSignal(() => tab());
 
-  /** Before the address changes, so that the tab does not go back to its hover color in between. */
-  const mark = (tab: (typeof TABS)[number], e: MouseEvent) => {
-    if (!(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)) setMarked(tab);
-  };
-
-  let waiting = 0;
-  const show = () => {
+  window.addEventListener("hashchange", () => {
     setHash(location.hash);
     flush();
     if (tab() && !file()) history.replaceState(null, "", "#start");
     if (!reveal(location.hash.split("/")[1])) window.scrollTo(0, 0);
-  };
-  window.addEventListener("hashchange", () => {
-    setMarked(tabOf(location.hash));
-    flush();
-    cancelAnimationFrame(waiting);
-    // The timeout lets the browser draw the marked tab first. Pages in the background draw nothing.
-    if (document.hidden) show();
-    else waiting = requestAnimationFrame(() => setTimeout(show));
   });
 
   const open = (next: PlanFile) => {
@@ -100,7 +85,7 @@ function App() {
                 </label>
               </div>
               <nav aria-label="Ansichten">
-                <For each={TABS}>{(t) => <a href={t.hash} aria-current={t === marked() ? "page" : undefined} onClick={(e) => mark(t, e)}>{t.name}</a>}</For>
+                <For each={TABS}>{(t) => <a href={t.hash} aria-current={t === marked() ? "page" : undefined} onClick={(e) => { if (!e.ctrlKey && !e.metaKey && !e.shiftKey) setMarked(t); }}>{t.name}</a>}</For>
               </nav>
             </header>
             <main>{view()}</main>
