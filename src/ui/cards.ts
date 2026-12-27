@@ -97,22 +97,24 @@ export interface Sign {
   values: { kind: "only" | "base" | "variant" | "delta"; name?: string; text: string }[];
 }
 
-export function yearSign(plan: Plan, who: string, base: M.Row, variant?: M.Row): Sign {
+/** With a comparison, a plan that ends before this year has no amount. */
+export function yearSign(plan: Plan, who: string, base: M.Row | undefined, comparison?: { variant: M.Row | undefined }): Sign {
   const child = M.isChild(plan, who);
+  const row = (base ?? comparison?.variant)!;
   const ages = plan.persons
     .filter((p) => (who === "all" ? p.role === "adult" : p.id === who))
-    .filter((p) => p.role === "child" || base.ages[p.id]! <= p.planningAge)
-    .map((p) => base.ages[p.id]!);
-  const when = [String(base.year), ages.length > 0 && `${ages.join(" und ")} ${ages.at(-1) === 1 ? "Jahr" : "Jahre"}`].filter(Boolean).join(" · ");
-  const value = M.curveValue(base, child);
-  if (!variant) return { when, values: [{ kind: "only", text: short(value) }] };
-  const other = M.curveValue(variant, child);
+    .filter((p) => p.role === "child" || row.ages[p.id]! <= p.planningAge)
+    .map((p) => row.ages[p.id]!);
+  const when = [String(row.year), ages.length > 0 && `${ages.join(" und ")} ${ages.at(-1) === 1 ? "Jahr" : "Jahre"}`].filter(Boolean).join(" · ");
+  const value = (r: M.Row | undefined) => (r ? short(M.curveValue(r, child)) : "–");
+  if (!comparison) return { when, values: [{ kind: "only", text: value(base) }] };
+  const { variant } = comparison;
   return {
     when,
     values: [
-      { kind: "base", name: "Basisplan", text: short(value) },
-      { kind: "variant", name: "Variante", text: short(other) },
-      { kind: "delta", text: difference(other - value, short) },
+      { kind: "base", name: "Basisplan", text: value(base) },
+      { kind: "variant", name: "Variante", text: value(variant) },
+      ...(base && variant ? [{ kind: "delta" as const, text: difference(M.curveValue(variant, child) - M.curveValue(base, child), short) }] : []),
     ],
   };
 }

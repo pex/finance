@@ -6,9 +6,10 @@ import { euro, pct, thousands } from "../format.ts";
 import { RULE_LABELS } from "../labels.ts";
 import type { ViewProps } from "../main.tsx";
 import * as M from "../model.ts";
-import { SimulationFailed, Waiting } from "../parts.tsx";
+import { Fold, SimulationFailed, Waiting } from "../parts.tsx";
 import { baseSimulation, simulateInWorker } from "../simulation.ts";
-import { StatusLegend, StatusTag } from "../status.tsx";
+import { byTopic, effectText } from "../scenarios.ts";
+import { StatusIcon, StatusLegend, StatusTag } from "../status.tsx";
 import { YearChart } from "../year-chart.tsx";
 
 interface Slider {
@@ -98,12 +99,14 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
   const rows = createMemo(() => M.project(variant(), view));
 
   // --- The selected year -----------------------------------------------------------------
-  const year = createMemo(() => Math.min(base.at(-1)!.year, Math.max(base[0]!.year, picked() ?? M.startYear(plan, who))));
-  const baseRow = createMemo(() => base.find((r) => r.year === year())!);
-  // A scenario can shorten a life, then the variant ends earlier.
+  // A scenario can change a life span, then plan and variant end in different years.
+  const last = () => Math.max(base.at(-1)!.year, rows().at(-1)!.year);
+  const year = createMemo(() => Math.min(last(), Math.max(base[0]!.year, picked() ?? M.startYear(plan, who))));
+  const baseRow = createMemo(() => base.find((r) => r.year === year()));
   const variantRow = createMemo(() => rows().find((r) => r.year === year()));
+  const bothRows = createMemo(() => { const [a, b] = [baseRow(), variantRow()]; return a && b ? { a, b } : null; });
   const events = createMemo(() => [
-    ...M.timelineEvents(variant(), who, base.at(-1)!.year, Math.max(...rows().map((r) => M.curveValue(r, child)))),
+    ...M.timelineEvents(variant(), who, rows().at(-1)!.year, Math.max(...rows().map((r) => M.curveValue(r, child)))),
     ...(child ? [] : M.statusEvents(m())),
   ]);
 
@@ -145,7 +148,7 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
 
   // --- Comparison ----------------------------------------------------------------------
   const headline = () =>
-    same() ? "Die Variante entspricht dem Basisplan."
+    same() ? "Noch wie im Basisplan"
     : child ? `Dann sind es mit 18 etwa ${thousands(M.childAt18(variant(), who)?.value ?? 0)}.`
     : `Dann reicht ${M.savingsOf(plan, who)}${M.reachPhrase(variant(), who, m())}.`;
   const explanation = () =>
@@ -174,10 +177,12 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
       </label>
     );
   };
+  /** The result of a template in one line. */
   const outcome = (p: Plan) => {
-    if (child) return <strong>{thousands(M.childAt18(p, who)?.value ?? 0)} mit 18</strong>;
+    if (child) return <span class="outcome">{thousands(M.childAt18(p, who)?.value ?? 0)}</span>;
     const result = M.metrics(p, view);
-    return <span class="outcome"><StatusTag status={M.statusOf(result)} /><strong>{M.statusDetail(p, who, result)}</strong></span>;
+    const status = M.statusOf(result);
+    return <span class="outcome">{status === "runsOut" ? `bis ${result.lastsUntil}` : status === "tight" && `ab ${result.tightFrom}`}<StatusIcon status={status} /></span>;
   };
 
   // --- Saving --------------------------------------------------------------------------
@@ -201,38 +206,70 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
 
   return (
     <>
-      <section class="hero" aria-label="Vorlagen">
-        <h1>Was wäre, wenn …</h1>
-        <p class="soft">Gerechnet {who === "all" ? "für den ganzen Haushalt" : `nur für ${M.personName(plan, who)}`}. Vorlagen lassen sich kombinieren.</p>
-        <div class="presets" role="group" aria-label="Vorlagen">
-          <For each={presets}>
-            {(s) => (
-              <button class="preset" aria-pressed={choice().active.includes(s.id) ? "true" : "false"}
-                onClick={() => setChoice((c) => ({ ...NOTHING, active: M.toggleScenario(plan, c.active, s.id) }))}>
-                <span>{s.name}</span>{outcome(M.applyScenario(plan, s))}
-              </button>
-            )}
-          </For>
+      <section class="hero workbench" aria-label="Szenarien">
+        <div class="choices">
+          <h1>Was wäre, wenn …</h1>
+          <p class="soft">Gerechnet {who === "all" ? "für den ganzen Haushalt" : `nur für ${M.personName(plan, who)}`}. Vorlagen lassen sich kombinieren.</p>
+          <div class="topics">
+            <For each={byTopic(plan, presets)}>
+              {(group) => (
+                <div role="group" aria-label={group.topic}>
+                  <h2>{group.topic}</h2>
+                  <div class="presets">
+                    <For each={group.scenarios}>
+                      {(s) => (
+                        <button class="preset" aria-pressed={choice().active.includes(s.id) ? "true" : "false"}
+                          onClick={() => setChoice((c) => ({ ...NOTHING, active: M.toggleScenario(plan, c.active, s.id) }))}>
+                          <span>{s.name}</span>{outcome(M.applyScenario(plan, s))}
+                        </button>
+                      )}
+                    </For>
+                  </div>
+                </div>
+              )}
+            </For>
+          </div>
         </div>
-        {!child && <StatusLegend />}
+        <section class="card compare stage" aria-label="Vergleich">
+          <h2 class="result">{headline()}</h2>
+          <p class="effect" role="status">{same() ? "Wähle ein Szenario, um die Wirkung zu sehen." : effectText(who, { plan, metrics: baseMetrics, rows: base }, { plan: variant(), metrics: m(), rows: rows() })}</p>
+          <YearChart label={headline()} line={base.map(value)} variant={same() ? undefined : rows().map(value)} height={250}
+            year={year()} sign={yearSign(variant(), who, baseRow(), same() ? undefined : { variant: variantRow() })} events={events()} onYear={setPicked} />
+          <p class="soft small">{explanation()}</p>
+        </section>
+        <Fold title="Selbst anpassen">
+          <div class="adjust">
+            <For each={sliders.slice(0, ruleAt)}>{(s) => <Control slider={s} />}</For>
+            <Show when={!child}>
+              <label class="control">
+                <span>Entnahme im Ruhestand</span>
+                <select value={variantRule()} onChange={(e) => { const rule = e.currentTarget.value as Rule; setChoice((c) => ({ ...c, rule })); }}>
+                  <For each={WITHDRAWAL_RULES}>{(r) => <option value={r}>{RULE_LABELS[r].name}</option>}</For>
+                </select>
+                <small>{RULE_LABELS[variantRule()].detail}</small>
+              </label>
+            </Show>
+            <For each={sliders.slice(ruleAt)}>{(s) => <Control slider={s} />}</For>
+            <label class="field" for="scenario-name">Name des Szenarios
+              <input ref={nameInput} type="text" id="scenario-name" placeholder="z. B. Früher in Rente" maxlength={60} />
+            </label>
+            <div class="actions">
+              <button class="button primary" onClick={save}>Szenario speichern</button>
+              <button class="button" onClick={() => setChoice(NOTHING)}>Zurücksetzen</button>
+            </div>
+            <p class="muted small" role="status">{message()}</p>
+          </div>
+        </Fold>
       </section>
       <div class="split">
-        <div class="comparison">
-        <section class="card compare" aria-live="off">
-          <h2 class="strong">Vergleich</h2>
-          <p class="result">{headline()}</p>
-          <p class="soft">{explanation()}</p>
-          <YearChart label={headline()} line={base.map(value)} variant={same() ? undefined : rows().map(value)} height={340}
-            year={year()} sign={yearSign(plan, who, baseRow(), same() ? undefined : variantRow())} events={events()} onYear={setPicked} />
-        </section>
-        <section class="card compare" aria-live="off">
+        <section class="card compare">
           <h2 class="strong">{yearTitle(plan, who, year())}</h2>
-          <Show when={variantRow()} fallback={<p>In der Variante endet der Plan vorher.</p>}>
-            {(variantRow) => (
+          <Show when={bothRows()} fallback={<p>{baseRow() ? "Die Variante" : "Der Basisplan"} endet vorher.</p>}>
+            {(row) => (
               <table>
                 <Head />
                 <tbody>
-                  <For each={compareYear(plan, who, baseRow(), variantRow())}>
+                  <For each={compareYear(plan, who, row().a, row().b)}>
                     {(x) => <Line name={x.name} detail={x.detail} base={x.base} variant={<>{x.variant}{x.difference && <span class="difference">{x.difference}</span>}</>} />}
                   </For>
                 </tbody>
@@ -240,7 +277,7 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
             )}
           </Show>
         </section>
-        <section class="card compare" aria-live="off">
+        <section class="card compare">
           <h2 class="strong">Der ganze Plan</h2>
           <table>
             <Head />
@@ -263,30 +300,8 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
           </table>
           {!child && <Waiting fallback="" failed={<SimulationFailed retry={() => setAttempt((n) => n + 1)} />} on={[variant(), attempt()]}>{simulation() && planSimulation() && ""}</Waiting>}
         </section>
-        </div>
-        <section class="card adjust" aria-label="Variante anpassen">
-          <h2>Variante anpassen</h2>
-          <For each={sliders.slice(0, ruleAt)}>{(s) => <Control slider={s} />}</For>
-          <Show when={!child}>
-            <label class="control">
-              <span>Entnahme im Ruhestand</span>
-              <select value={variantRule()} onChange={(e) => { const rule = e.currentTarget.value as Rule; setChoice((c) => ({ ...c, rule })); }}>
-                <For each={WITHDRAWAL_RULES}>{(r) => <option value={r}>{RULE_LABELS[r].name}</option>}</For>
-              </select>
-              <small>{RULE_LABELS[variantRule()].detail}</small>
-            </label>
-          </Show>
-          <For each={sliders.slice(ruleAt)}>{(s) => <Control slider={s} />}</For>
-          <label class="field" for="scenario-name">Name des Szenarios
-            <input ref={nameInput} type="text" id="scenario-name" placeholder="z. B. Früher in Rente" maxlength={60} />
-          </label>
-          <div class="actions">
-            <button class="button primary" onClick={save}>Szenario speichern</button>
-            <button class="button" onClick={() => setChoice(NOTHING)}>Zurücksetzen</button>
-          </div>
-          <p class="muted small" role="status">{message()}</p>
-        </section>
       </div>
+      {!child && <StatusLegend />}
       <p class="muted small">
         Die Simulation rechnet {(plan.simulation?.runs ?? 1000).toLocaleString("de-DE")} Verläufe mit schwankenden Renditen und schwankender Inflation. Basisplan und Variante erleben dieselben Verläufe. Mit einer Entnahmeregel heißt „reicht“, dass der Mindestbedarf gedeckt ist.
       </p>

@@ -1,5 +1,4 @@
 import * as Plot from "@observablehq/plot";
-import { ORANGE } from "./colors.ts";
 import { compact } from "./format.ts";
 import { createWidth } from "./parts.tsx";
 
@@ -12,6 +11,7 @@ export interface ChartProps {
   line: Point[];
   /** Drawn from back to front. */
   bands?: { fill: string; points: { year: number; low: number; high: number }[] }[];
+  /** Leaves room for a second curve, which YearChart draws. It can end in another year. */
   variant?: Point[];
   height: number;
 }
@@ -23,9 +23,12 @@ export const MARGIN_BOTTOM = 28;
 const highest = (o: ChartProps) =>
   Math.max(1, ...o.line.map((p) => p.value), ...(o.variant ?? []).map((p) => p.value), ...(o.bands ?? []).flatMap((b) => b.points.map((p) => p.high)));
 
+export const yearsOf = (o: Pick<ChartProps, "line" | "variant">): [first: number, last: number] =>
+  [o.line[0]!.year, Math.max(o.line.at(-1)!.year, o.variant?.at(-1)?.year ?? 0)];
+
 /** Pixels in the drawn chart, for marks on top of it. */
 export function chartScales(options: ChartProps, width: number): { x: (year: number) => number; y: (value: number) => number } {
-  const [first, last] = [options.line[0]!.year, options.line.at(-1)!.year];
+  const [first, last] = yearsOf(options);
   const scale = Plot.scale({ y: { domain: [0, highest(options)], nice: true, range: [options.height - MARGIN_BOTTOM, MARGIN_TOP] } })!;
   return {
     x: (year) => MARGIN_LEFT + ((year - first) / Math.max(1, last - first)) * (width - MARGIN_LEFT),
@@ -34,7 +37,6 @@ export function chartScales(options: ChartProps, width: number): { x: (year: num
 }
 
 function draw(options: ChartProps, width: number): Element {
-  const years = options.line.map((p) => p.year);
   const top = highest(options);
   const plot = Plot.plot({
     width,
@@ -44,13 +46,12 @@ function draw(options: ChartProps, width: number): Element {
     marginTop: MARGIN_TOP,
     marginBottom: MARGIN_BOTTOM,
     style: { background: "transparent", color: "#34485F", fontSize: "15px", fontFamily: "inherit", overflow: "visible" },
-    x: { domain: [years[0]!, years.at(-1)!], ticks: width < 500 ? 4 : 7, tickFormat: (y: number) => String(y), tickSize: 0, label: null },
+    x: { domain: yearsOf(options), ticks: width < 500 ? 4 : 7, tickFormat: (y: number) => String(y), tickSize: 0, label: null },
     y: { domain: [0, top], nice: true, ticks: 5, tickFormat: compact, tickSize: 0, label: null },
     marks: [
       Plot.gridY({ stroke: "#7FA6CC", strokeOpacity: 0.45, ticks: 5 }),
       ...(options.bands ?? []).map((b) => Plot.areaY(b.points, { x: "year", y1: "low", y2: "high", fill: b.fill })),
       Plot.lineY(options.line, { x: "year", y: "value", stroke: "#1558B0", strokeWidth: 3.5, strokeLinejoin: "round" }),
-      options.variant && Plot.lineY(options.variant, { x: "year", y: "value", stroke: ORANGE, strokeWidth: 3.5, strokeDasharray: "9 5" }),
     ],
   });
   plot.setAttribute("role", "img");
