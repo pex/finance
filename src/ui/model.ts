@@ -16,6 +16,8 @@ export const isChild = (plan: Plan, who: string) => childrenOf(plan).some((c) =>
 /** The stock shown by the curve: a child's own depot, otherwise what may cover retirement. */
 export const curveValue = (row: Row, child: boolean) => (child ? row.liquid + row.reserved : row.liquid);
 
+const capitalize = (text: string) => text[0]!.toUpperCase() + text.slice(1);
+
 /** A point in time by age. The household names every adult still alive then. */
 function untilAge(plan: Plan, who: string, year: number): string {
   const person = adultsOf(plan).find((p) => p.id === who);
@@ -38,7 +40,7 @@ export const statusOf = (m: Metrics): Status => (m.lastsUntil !== null ? "runsOu
 export function statusDetail(plan: Plan, who: string, m: Metrics): string {
   const status = statusOf(m);
   if (status === "lasts") return "Bis zum Ende des Plans";
-  if (status === "runsOut") return m.lastsUntil! < plan.household.firstYear ? `Reicht schon ${plan.household.firstYear} nicht` : `Reicht${reachEnding(plan, who, m.lastsUntil!)} (${m.lastsUntil})`;
+  if (status === "runsOut") return m.lastsUntil! < plan.household.firstYear ? `Schon ab ${plan.household.firstYear}` : `${capitalize(untilAge(plan, who, m.lastsUntil!))} (${m.lastsUntil})`;
   const person = adultsOf(plan).find((p) => p.id === who);
   return `Ab ${person ? `dem Alter von ${ageAtYearEnd(person, m.tightFrom!)}` : agesAt(plan, m.tightFrom!)} (${m.tightFrom})`;
 }
@@ -72,8 +74,7 @@ export function reachPhrase(plan: Plan, who: string, m: Metrics): string {
 }
 
 export function reachSentence(plan: Plan, who: string, m: Metrics): string {
-  const savings = savingsOf(plan, who);
-  return `${savings[0]!.toUpperCase()}${savings.slice(1)} reicht${reachPhrase(plan, who, m)}.`;
+  return `${capitalize(savingsOf(plan, who))} reicht${reachPhrase(plan, who, m)}.`;
 }
 
 /** How long the savings last, for table cells. */
