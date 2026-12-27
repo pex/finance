@@ -1,6 +1,6 @@
 import { TIGHT_YEARS } from "../engine/index.ts";
 import type { Status } from "./model.ts";
-import type { EXPENSE_CATEGORIES, Plan, REQUIRED_ASSUMPTIONS, TAX_RELIEF_TYPES, VOLATILITY_ASSUMPTIONS, WITHDRAWAL_RULES } from "../schema.ts";
+import type { EXPENSE_CATEGORIES, Plan, REQUIRED_ASSUMPTIONS, TAX_RELIEF_TYPES, VOLATILITY_ASSUMPTIONS, VolatilityId, WITHDRAWAL_RULES } from "../schema.ts";
 
 export const ASSUMPTION_LABELS: Record<(typeof REQUIRED_ASSUMPTIONS)[number] | (typeof VOLATILITY_ASSUMPTIONS)[number], string> = {
   inflation: "Inflation",
@@ -22,6 +22,21 @@ export const ASSUMPTION_LABELS: Record<(typeof REQUIRED_ASSUMPTIONS)[number] | (
   "volatility-inflation": "Schwankung Inflation",
 };
 export const assumptionLabel = (id: string) => (ASSUMPTION_LABELS as Record<string, string>)[id] ?? id;
+
+const INFLATION_SOURCE = "Gemessen: Inflation in Deutschland 1960 bis 2025, Weltbank über FRED";
+const OWN_ASSUMPTION = "Annahme der App, ohne Messung";
+
+/** Sources of the defaults. The words "Gemessen" and "Annahme" decide how the app marks a value, also in plan files. */
+export const VOLATILITY_SOURCES: Record<VolatilityId, string> = {
+  "volatility-equity": "Gemessen: deutsche Aktienkurse 1960 bis 2025, OECD über FRED",
+  "volatility-bonds": OWN_ASSUMPTION,
+  "volatility-cash": OWN_ASSUMPTION,
+  "volatility-property": OWN_ASSUMPTION,
+  "volatility-business": OWN_ASSUMPTION,
+  "volatility-inflation": INFLATION_SOURCE,
+};
+export const PERSISTENCE_SOURCE = INFLATION_SOURCE;
+export const CORRELATION_SOURCE = OWN_ASSUMPTION;
 
 export const CATEGORY_LABELS: Record<(typeof EXPENSE_CATEGORIES)[number], string> = {
   housing: "Wohnen",
@@ -62,6 +77,7 @@ export const SIMPLIFICATIONS = [
   "Ein Schritt je Jahr, nur Kredite werden monatlich gerechnet.",
   "Basisplan und Szenarien rechnen jedes Jahr mit derselben Rendite. Nur die Simulation lässt Renditen und Inflation schwanken.",
   "In der Simulation wächst das Geld in der Hälfte der Verläufe schneller als angenommen, in der anderen langsamer. Schlechte Aktienjahre folgen zufällig aufeinander, extreme Einbrüche sind eher zu selten.",
+  "Die Schwankung der Aktien ist an deutschen Kursen gemessen. Ein weltweit gestreutes Depot schwankt meist etwas weniger.",
   "Steuerrecht von heute, ohne Kirchensteuer. Steuererstattungen zählen schon in dem Jahr, für das sie gelten.",
   "Kindergeld oder Kinderfreibetrag, je nachdem, was günstiger ist. Alle Erwachsenen im Plan gelten als Eltern der Kinder, jedem Elternteil steht die Hälfte zu.",
   "Jede Person spart nur, was nach ihren eigenen Ausgaben übrig bleibt, höchstens die geplanten Sparraten.",

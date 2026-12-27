@@ -1,13 +1,16 @@
 import { DEFAULT_SIMULATION } from "../engine/montecarlo.ts";
-import { DEFAULT_VOLATILITY } from "../engine/returns/random.ts";
+import { correlation, DEFAULT_VOLATILITY, INFLATION_PERSISTENCE } from "../engine/returns/random.ts";
 import { resolveMoment } from "../engine/time.ts";
 import { EXPENSE_CATEGORIES, VOLATILITY_ASSUMPTIONS, type Moment, type Plan, type Position, type Shares } from "../schema.ts";
 import { day, euro, month, pct } from "./format.ts";
-import { assumptionLabel, CATEGORY_LABELS, RULE_LABELS, TAX_RELIEF_LABELS } from "./labels.ts";
+import { assumptionLabel, CATEGORY_LABELS, CORRELATION_SOURCE, PERSISTENCE_SOURCE, RULE_LABELS, TAX_RELIEF_LABELS, VOLATILITY_SOURCES } from "./labels.ts";
 import * as M from "./model.ts";
 
 /** What deserves a second look: a value is missing, estimated or older than a year. */
 export type Mark = "missing" | "estimated" | "stale";
+
+/** Where an input of the simulation comes from. "stated" has a source that says neither. */
+export type Origin = "measured" | "assumed" | "stated";
 
 export interface Line {
   /** Id of the plan entry, if the line shows one. */
@@ -16,12 +19,15 @@ export interface Line {
   detail: string;
   value: string;
   marks: Mark[];
+  /** Only for the inputs of the simulation. */
+  origin?: Origin;
 }
 
 export interface Group {
   /** Target for links from other views. */
   id: string;
   title: string;
+  note?: string;
   lines: Line[];
 }
 
@@ -43,9 +49,59 @@ export function marksOf(...texts: (string | undefined)[]): Mark[] {
   return /\b(ein)?geschätzt|\bschätzung|\bannahme\b|\bangenommen\b/i.test(text) ? ["estimated"] : [];
 }
 
+export const originOf = (source: string): Origin =>
+  /annahme\b|\bangenommen\b|geschätzt/i.test(source) ? "assumed" : /\bgemessen\b/i.test(source) ? "measured" : "stated";
+
 const join = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(" · ");
 const sum = <T>(items: readonly T[], f: (item: T) => number) => items.reduce((s, x) => s + f(x), 0);
 const line = (name: string, detail: string, value: string, marks: Mark[] = [], id?: string): Line => ({ id, name, detail, value, marks });
+
+/** The tag next to the name says it already. */
+const withoutOrigin = (source: string) => source.replace(/^Gemessen: /, "");
+
+/** Size of the yearly fluctuations: the values of the plan, otherwise the defaults of the app. */
+function fluctuations(plan: Plan): (Line & { source: string })[] {
+  const own = VOLATILITY_ASSUMPTIONS.map((id) => {
+    const a = plan.assumptions.find((x) => x.id === id);
+    const source = a?.source ?? VOLATILITY_SOURCES[id];
+    const detail = a ? join(withoutOrigin(source), day(a.asOf), a.note) : join(withoutOrigin(source), originOf(source) === "measured" && "Vorgabe der App");
+    return { ...line(assumptionLabel(id), detail, pct(a?.value ?? DEFAULT_VOLATILITY[id]), a && M.isStale(a.asOf) ? ["stale"] : [], a?.id), origin: originOf(source), source };
+  });
+  const persistence = line("Nachwirken der Inflation", join(withoutOrigin(PERSISTENCE_SOURCE), "Anteil einer Überraschung, der im nächsten Jahr bleibt"), pct(INFLATION_PERSISTENCE));
+  return [...own, { ...persistence, origin: originOf(PERSISTENCE_SOURCE), source: PERSISTENCE_SOURCE }];
+}
+
+/** How the draws move together: 1 always alike, 0 independent, below 0 in opposite directions. */
+function correlations(): Line[] {
+  const pair = (name: string, value: number): Line => ({
+    ...line(name, "", value.toLocaleString("de-DE", { maximumFractionDigits: 1 }).replace("-", "−")),
+    origin: originOf(CORRELATION_SOURCE),
+  });
+  return [
+    pair("Aktien und Anleihen", correlation("bonds", "equity")),
+    pair("Aktien und Immobilie", correlation("property", "equity")),
+    pair("Aktien und Firma", correlation("business", "equity")),
+    pair("Aktien und Inflation", correlation("equity", "inflation")),
+    pair("Anleihen und Inflation", correlation("bonds", "inflation")),
+    pair("Zins auf Konten und Inflation", correlation("cash", "inflation")),
+  ];
+}
+
+/** For the simulation: which inputs are measured, with their source, and which are assumed. */
+export function simulationBasis(plan: Plan): { title: string; text: string }[] {
+  const all = fluctuations(plan);
+  const sourced = (origin: Origin) => {
+    const list = all.filter((l) => l.origin === origin);
+    return [...new Set(list.map((l) => l.source))].map((source) =>
+      `${list.filter((l) => l.source === source).map((l) => `${l.name} ${l.value}`).join(", ")} (${withoutOrigin(source)})`).join(". ");
+  };
+  const assumed = all.filter((l) => l.origin === "assumed").map((l) => `${l.name} ${l.value}`);
+  return [
+    { title: "Gemessen", text: sourced("measured") },
+    { title: "Aus der Plandatei", text: sourced("stated") },
+    { title: "Angenommen", text: [...assumed, "wie stark sich alles gemeinsam bewegt", "die mittleren Renditen"].join(", ") },
+  ].filter((x) => x.text).map((x) => ({ ...x, text: `${x.text}.` }));
+}
 
 /** Sorts everything in the plan that the projection builds on into six categories. */
 export function categories(plan: Plan, who: string): Category[] {
@@ -227,13 +283,11 @@ export function categories(plan: Plan, who: string): Category[] {
           id: "volatility",
           title: "Schwankung in der Simulation",
           lines: [
-            ...VOLATILITY_ASSUMPTIONS.flatMap((id) => {
-              const own = assumed((x) => x === id);
-              return own.length ? own : [line(assumptionLabel(id), "Vorgabe der App, eigener Wert in der Plandatei möglich", pct(DEFAULT_VOLATILITY[id]))];
-            }),
+            ...fluctuations(plan),
             line("Verläufe", `Startwert ${seed}, gleicher Startwert ergibt gleiche Verläufe`, runs.toLocaleString("de-DE")),
           ],
         },
+        { id: "correlation", title: "Zusammenhänge in der Simulation", note: `${CORRELATION_SOURCE}. 1 heißt immer gleich, 0 unabhängig, unter 0 gegenläufig.`, lines: correlations() },
       ],
     },
     {

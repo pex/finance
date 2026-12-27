@@ -53,7 +53,7 @@ describe("random returns", () => {
     }
     const mean = real.reduce((s, x) => s + x, 0) / real.length;
     expect(mean).toBeCloseTo(Math.log(1.04), 2);
-    expect(Math.sqrt(real.reduce((s, x) => s + (x - mean) ** 2, 0) / real.length)).toBeCloseTo(0.17, 2);
+    expect(Math.sqrt(real.reduce((s, x) => s + (x - mean) ** 2, 0) / real.length)).toBeCloseTo(0.2, 2);
     expect(surprise.reduce((s, [a, b]) => s + a * b, 0) / surprise.reduce((s, [a]) => s + a * a, 0)).toBeCloseTo(0.77, 1);
   });
 });

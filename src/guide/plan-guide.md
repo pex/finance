@@ -52,6 +52,7 @@ Nimm diese Wörter nicht für sichere Werte. `note` gibt es bei Personen, Annahm
 - **`annuityFactor`** ist die garantierte Monatsrente je 10.000 € Guthaben laut Vertrag.
 - **`taxRelief`** je Erwachsenem: Beträge im Jahr. `workExpenses` sind alle Werbungskosten zusammen, sie zählen erst über dem Pauschbetrag. `specialExpenses` sind Sonderausgaben ohne Vorsorge und Krankenkasse, nur der absetzbare Teil, bei Kinderbetreuung 80 %. `taxCredit` mindert die Steuer selbst, bei Handwerkern 20 % der Arbeitskosten.
 - **Annahmen:** Übernimm die Einträge in `assumptions` aus dem Beispiel, solange der Mensch nichts anderes will. Sag ihm, dass sie von der App stammen. Ändert er einen Wert, setz `asOf` auf heute und `source` auf die Herkunft.
+- **Schwankungen** (`volatility-…`) gelten nur für die Simulation und dürfen fehlen, dann nimmt die App ihre Vorgaben. In `source` steht „Gemessen: …“ mit der Datenquelle oder „Eigene Annahme“, danach kennzeichnet die App den Wert. Schreib „Gemessen“ nur, wenn du die Quelle kennst.
 - **Szenarien** sind Varianten, die die App vergleicht. Ein guter Anfang sind niedrige und hohe Aktienrendite, hohe Inflation, früher in Rente und, wenn unverheiratet, Heirat, wie im Beispiel. `target` nennt den Pfad, Listeneinträge über ihre `id`: `persons.kim.retirementAge`. `scope` ist `household` oder die `id` einer Person.
 - **`snapshots`** bleibt am Anfang leer. Später kommen dort neue Stände dazu, alte ändern sich nie.
 
