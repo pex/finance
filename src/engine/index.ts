@@ -69,6 +69,13 @@ export interface Metrics {
   /** Last year without a shortfall. null means the money lasts until the end of the projection. */
   lastsUntil: number | null;
   endYear: number;
+  /**
+   * Median monthly shortfall after the year in which the money runs out. Inheritance tax and one-off
+   * expenses do not count. null unless every one of those years has a shortfall.
+   */
+  laterShortfall: RealEuro | null;
+  /** Pensions are paid in the last year without a shortfall and in every year after it. */
+  pensionsContinue: boolean;
   /** First year in retirement whose assets cover fewer than TIGHT_YEARS further years like it. */
   tightFrom: number | null;
   /** Year in full retirement with the smallest share of the planned expenses, and the amount covered per month. */
@@ -93,7 +100,8 @@ export function metrics(plan: Plan, view: View = HOUSEHOLD, returns?: ReturnSeri
   const endYear = rows.at(-1)?.year ?? plan.household.firstYear;
   const short = rows.find((r) => r.shortfall > 1);
   const lastsUntil = short ? short.year - 1 : null;
-  if (people.length === 0) return { assetsAtRetirement: null, monthlyGap: null, retirementYear: null, lastsUntil, endYear, tightFrom: null, leanest: null };
+  const later = afterMoneyRunsOut(rows, lastsUntil);
+  if (people.length === 0) return { assetsAtRetirement: null, monthlyGap: null, retirementYear: null, lastsUntil, endYear, ...later, tightFrom: null, leanest: null };
 
   // First year in which everyone in the view is retired all year.
   const retirementYear = fullRetirementYear(people);
@@ -108,11 +116,26 @@ export function metrics(plan: Plan, view: View = HOUSEHOLD, returns?: ReturnSeri
     retirementYear,
     lastsUntil,
     endYear,
+    ...later,
     tightFrom: rows.find((r) => r.year >= retirementYear && recurringNeed(r) > 1 && r.liquid < TIGHT_YEARS * recurringNeed(r))?.year ?? null,
     leanest: rows
       .filter((r) => r.year >= retirementYear)
       .map((r) => ({ year: r.year, share: coveredShare(r), monthly: covered(r) / 12 }))
       .reduce<Metrics["leanest"]>((low, r) => (low === null || r.share < low.share - 1e-9 ? r : low), null),
+  };
+}
+
+function afterMoneyRunsOut(rows: Row[], lastsUntil: number | null): Pick<Metrics, "laterShortfall" | "pensionsContinue"> {
+  if (lastsUntil === null) return { laterShortfall: null, pensionsContinue: false };
+  // The first year with a shortfall is still partly paid from the assets, so it would understate the amount.
+  const years = rows.filter((r) => r.year > lastsUntil + 1);
+  const missing = years.map((r) => Math.max(0, r.shortfall - r.inheritanceTax - r.spending.oneOff) / 12).sort((a, b) => a - b);
+  const middle = missing.length / 2;
+  return {
+    laterShortfall: years.length > 0 && years.every((r) => r.shortfall > 1)
+      ? (missing[Math.ceil(middle) - 1]! + missing[Math.floor(middle)]!) / 2
+      : null,
+    pensionsContinue: rows.filter((r) => r.year >= lastsUntil).every((r) => r.statutoryPension + r.privatePension > 1),
   };
 }
 

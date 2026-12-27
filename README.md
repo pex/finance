@@ -47,6 +47,11 @@ Every scenario gets a status, for the assumed returns without fluctuations:
   years of withdrawals (`TIGHT_YEARS` in `src/engine/index.ts`). Inheritance tax and one-off expenses do not count.
 - "Geht aus": a shortfall before the end of the plan.
 
+The app says "Erspartes" for the accounts and depots that cover retirement. After they are used up, it names the median
+monthly shortfall of the following years, without inheritance tax and one-off expenses, and only if every one of them has
+a shortfall. "Die Renten laufen weiter" needs a pension in all of these years. The view of one person names what it leaves
+out: the partner's money, and house and company unless sold.
+
 ## Simulation
 - 1,000 random paths of returns and inflation, in a web worker. The result is how often the money lasts, plus percentiles
   per year. `simulation.seed` and `simulation.runs` in the plan change the draws, the same seed gives the same result.

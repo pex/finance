@@ -55,7 +55,7 @@ function face(name: string, age: number, color: string): HTMLElement {
   );
 }
 
-export function overviewView({ plan, who }: Context): Node[] {
+export function overviewView({ plan, who, show: showView }: Context): Node[] {
   const child = M.isChild(plan, who);
   const view = M.viewOf(who);
   // For children the curve ends at 30, it says nothing useful after that.
@@ -83,9 +83,8 @@ export function overviewView({ plan, who }: Context): Node[] {
     subline = grown && lowGrown ? `Bei ${pct(equity - BAND)} Aktienrendite sind es etwa ${thousands(lowGrown.value)}. In heutigen Euro.` : "In heutigen Euro.";
     year = grown?.year ?? first;
   } else {
-    headline = `${M.reachSentence(plan, who, result, name ? `Für ${name} reicht das Geld` : "Das Geld reicht")}.`;
-    const ages = M.adultsOf(plan).filter((p) => who === "all" || p.id === who).map((p) => `${p.name} bis ${p.planningAge}`).join(", ");
-    subline = `${M.reachSentence(plan, who, lowResult, `Bei ${pct(equity - BAND)} Aktienrendite reicht das Geld`)}. Gerechnet für ${ages}.`;
+    headline = M.reachSentence(plan, who, result);
+    subline = M.reachDetail(plan, who, result, rows);
     year = Math.min(last, Math.max(first, result.retirementYear ?? first));
   }
 
@@ -128,7 +127,7 @@ export function overviewView({ plan, who }: Context): Node[] {
         h("div", { class: "big tight" }, M.earliestText(plan, p)),
         h("div", { class: "muted" }, `Geplant ${M.retirementText(p)}`),
       ]),
-      h("p", { class: "muted small" }, "So früh, dass das Geld des Haushalts bis zum Ende reicht. Die andere Person bleibt beim Plan."),
+      h("p", { class: "muted small" }, "So früh, dass das Ersparte des Haushalts bis zum Ende reicht. Die andere Person bleibt beim Plan."),
       h("a", { href: "#szenarien" }, "Szenarien vergleichen"),
     );
 
@@ -236,8 +235,12 @@ export function overviewView({ plan, who }: Context): Node[] {
 
   // --- Simulation ----------------------------------------------------------------
   const safety = h("section", { class: "card safety", "aria-live": "polite" }, h("h2", { class: "strong" }, child ? "Wie sehr kann das schwanken?" : "Wie sicher ist der Plan?"), h("p", { class: "muted" }, "Rechnet zufällige Verläufe durch …"));
+  const inSimulations = h("span", {});
   baseSimulation(plan, who)
-    .then((s) => safety.replaceChildren(...simulationCard(s)))
+    .then((s) => {
+      safety.replaceChildren(...simulationCard(s));
+      inSimulations.textContent = ` In ${M.outOf100(s)} von 100 Simulationen reicht es bis zum Ende.`;
+    })
     .catch(() => safety.lastElementChild!.replaceWith(h("p", {}, "Die Simulation ließ sich nicht berechnen.")));
 
   function simulationCard(s: Simulation): Node[] {
@@ -246,15 +249,15 @@ export function overviewView({ plan, who }: Context): Node[] {
     const grown = child ? years.find((y) => y.year === M.childAt18(plan, who)?.year) : undefined;
     const title = child
       ? grown ? `Mit 18 sind es in 80 von 100 Fällen ${thousands(grown[10])} bis ${thousands(grown[90])}.` : "So kann sich das Depot entwickeln."
-      : `In ${M.outOf100(s)} von 100 Fällen reicht das Geld.`;
+      : `In ${M.outOf100(s)} von 100 Fällen reicht ${M.savingsOf(plan, who)}.`;
     const low = s.lowLastsUntil;
     const { rule, minimumShare } = plan.household.withdrawal;
     const lean = !child && rule !== "need" && s.leanest
       ? `Gemeint ist der Mindestbedarf, ${Math.round(minimumShare * 100)} % der geplanten Ausgaben. Im knappsten Jahr sind in der Mitte der Fälle ${Math.round(s.leanest.median * 100)} % gedeckt. `
       : "";
     const detail = child ? "" : low === null
-      ? "Selbst in den schlechtesten 10 von 100 Fällen wird es nicht knapp. "
-      : low < first ? `In den schlechtesten 10 von 100 Fällen fehlt schon ${first} Geld. ` : `In den schlechtesten 10 von 100 Fällen reicht es${M.reachEnding(plan, who, low, "höchstens")}. `;
+      ? "Selbst in den schlechtesten 10 von 100 Fällen reicht es bis zum Ende des Plans. "
+      : low < first ? `In den schlechtesten 10 von 100 Fällen reicht es schon ${first} nicht. ` : `In den schlechtesten 10 von 100 Fällen reicht es${M.reachEnding(plan, who, low, "höchstens")} (${low}). `;
     const fan = chart({
       label: `${title} In der Mitte der Fälle sind es Ende ${last} ${thousands(years.at(-1)![50])}, in den unteren 10 von 100 höchstens ${thousands(years.at(-1)![10])}.`,
       line: years.map((y) => ({ year: y.year, value: y[50] })),
@@ -308,6 +311,7 @@ export function overviewView({ plan, who }: Context): Node[] {
       h("tbody", {}, ...rows.map((r) => h("tr", {}, h("th", { scope: "row" }, r.year), ...columns.map(([, f]) => h("td", {}, Math.abs(f(r)) < 1 ? "–" : euro(f(r)))))))),
   );
 
+  const together = child ? null : M.togetherText(plan, who, result);
   show(year);
   return [
     h(
@@ -315,7 +319,9 @@ export function overviewView({ plan, who }: Context): Node[] {
       { class: "hero first-tab", "aria-label": "Vermögen über die Zeit" },
       h("h1", {}, headline),
       h("p", { class: "soft" }, subline),
+      together !== null && h("button", { class: "jump", onclick: () => showView("all") }, together),
       !child && statusLine(plan, who, result),
+      !child && h("p", { class: "soft small" }, `Bei ${pct(equity - BAND)} statt ${pct(equity)} Aktienrendite reicht es${M.reachPhrase(plan, who, lowResult)}.`, inSimulations, " In heutigen Euro."),
       h("div", { class: "hero-row" }, h("div", {}, amountLabel, amount, happening), family),
       curve.element,
       h("div", { class: "slider-row" }, slider),

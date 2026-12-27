@@ -19,4 +19,4 @@ export const statusLine = (plan: Plan, who: string, m: Metrics): HTMLElement =>
 
 export const statusLegend = (): HTMLElement =>
   h("div", {}, h("dl", { class: "status-legend" }, ...(Object.keys(STATUS_LABELS) as Status[]).flatMap((s) => [h("dt", {}, statusTag(s)), h("dd", {}, STATUS_LABELS[s].explanation)])),
-    h("p", { class: "soft small" }, "Das gilt für die angenommenen Renditen. Wie oft das Geld bei schwankenden Kursen reicht, steht in der Simulation unten."));
+    h("p", { class: "soft small" }, "Das gilt für die angenommenen Renditen. Wie oft das Ersparte bei schwankenden Kursen reicht, steht in der Simulation unten."));

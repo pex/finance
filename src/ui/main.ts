@@ -18,6 +18,8 @@ export interface Context {
   who: string;
   /** Replaces the plan, e.g. after saving a scenario. */
   replacePlan: (plan: Plan) => void;
+  /** Switches between the household ("all") and a person. */
+  show: (who: string) => void;
 }
 
 const app = document.getElementById("app")!;
@@ -31,6 +33,12 @@ function openPlan(plan: Plan, name: string): void {
   else location.hash = TABS[0]!.hash;
 }
 
+function show(next: string): void {
+  who = next;
+  render();
+  document.querySelector<HTMLSelectElement>(".who select")?.focus();
+}
+
 function header(plan: Plan, active: string): HTMLElement {
   const label = who === "all" ? "für den Haushalt" : `für ${plan.persons.find((p) => p.id === who)!.name}`;
   const select = h(
@@ -38,9 +46,7 @@ function header(plan: Plan, active: string): HTMLElement {
     {
       "aria-label": "Finanzplan anzeigen für",
       onchange: (e: Event) => {
-        who = (e.target as HTMLSelectElement).value;
-        render();
-        document.querySelector<HTMLSelectElement>(".who select")?.focus();
+        show((e.target as HTMLSelectElement).value);
       },
     },
     h("option", { value: "all" }, "Haushalt"),
@@ -74,6 +80,7 @@ function render(): void {
   const context: Context = {
     plan,
     who,
+    show,
     replacePlan: (next) => {
       current = { plan: next, name };
       render();

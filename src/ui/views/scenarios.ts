@@ -137,7 +137,7 @@ export function scenariosView({ plan, who, replacePlan }: Context): Node[] {
     const value = (r: M.Row) => ({ year: r.year, value: M.curveValue(r, child) });
     const headline = same
       ? "Die Variante entspricht dem Basisplan."
-      : child ? `Dann sind es mit 18 etwa ${thousands(M.childAt18(variant, who)?.value ?? 0)}.` : M.reachSentence(variant, who, m, "Dann reicht das Geld") + ".";
+      : child ? `Dann sind es mit 18 etwa ${thousands(M.childAt18(variant, who)?.value ?? 0)}.` : `Dann reicht ${M.savingsOf(plan, who)}${M.reachPhrase(variant, who, m)}.`;
     const graph = chart({ label: headline, line: base.map(value), variant: same ? undefined : rows.map(value), events: child ? [] : M.statusEvents(m), height: 340 });
 
     const line = (name: string, a: string | HTMLElement, b: string | HTMLElement) => h("tr", {}, h("th", { scope: "row" }, name), h("td", {}, a), h("td", {}, b));
@@ -154,7 +154,7 @@ export function scenariosView({ plan, who, replacePlan }: Context): Node[] {
         line("Vermögen bei Rentenbeginn", money(baseMetrics.assetsAtRetirement, thousands), money(m.assetsAtRetirement, thousands)),
         line("Lücke im Monat", money(baseMetrics.monthlyGap), money(m.monthlyGap)),
         line("Trägt es durch die Rente?", statusTag(M.statusOf(baseMetrics)), statusTag(M.statusOf(m))),
-        line("Das Geld reicht", M.reachText(plan, who, baseMetrics), M.reachText(variant, who, m)),
+        line("Das Ersparte reicht", M.reachText(plan, who, baseMetrics), M.reachText(variant, who, m)),
         line("Alltag im knappsten Rentenjahr", M.leanestText(baseMetrics), M.leanestText(m)),
       );
       for (const a of adults.filter((x) => who === "all" || x.id === who)) {
@@ -169,7 +169,7 @@ export function scenariosView({ plan, who, replacePlan }: Context): Node[] {
     }
     comparison.replaceChildren(
       h("h2", {}, headline),
-      h("p", { class: "soft" }, child ? "In heutigen Euro." : M.reachSentence(plan, who, baseMetrics, "Im Basisplan reicht das Geld") + "."),
+      h("p", { class: "soft" }, child ? "In heutigen Euro." : `${same ? "" : `${M.laterText(m)} `}Im Basisplan reicht es${M.reachPhrase(plan, who, baseMetrics)}. ${same ? M.laterText(baseMetrics) : ""}`.trim()),
       graph.element,
       h("table", {}, h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "In heutigen Euro"), h("th", { scope: "col", class: "base" }, "Basisplan"), h("th", { scope: "col", class: "variant" }, "Variante"))), h("tbody", {}, ...body)),
     );

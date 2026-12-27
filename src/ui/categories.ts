@@ -173,7 +173,7 @@ export function categories(plan: Plan, who: string): Category[] {
           lines: ifHousehold(
             line("Aufteilung ohne eigene Angabe", "gilt für alle Posten ohne eigenen Schlüssel", split(fallback)),
             ...(single ? [] : [
-              line("Füreinander einspringen", "wenn das Geld einer Person aufgebraucht ist", household.mutualSupport ? "ja" : "nein"),
+              line("Füreinander einspringen", "wenn das Ersparte einer Person aufgebraucht ist", household.mutualSupport ? "ja" : "nein"),
               line("Ausgaben nach einem Todesfall", "Anteil des Verstorbenen, der weiterläuft", pct(household.survivorExpenseShare)),
             ]),
           ),
