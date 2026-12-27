@@ -55,6 +55,8 @@ below `minimumShare` of the plan while there is money left. "The money lasts" th
 compare rules by the leanest year as well.
 
 ## Simplifications
+- One-off income is tax-free unless `taxedAs` is `employment`. A bonus is then taxed at the normal schedule, without the
+  Fünftelregelung (a relief for some multi-year payments).
 - Withdrawal rules start with the first full year in which all adults are retired. Rates count after tax on sales.
   One-off payments, inheritance tax and taxes on one-off income come on top of the budget.
 - Simulated stock returns are independent from year to year and extreme crashes are rather too rare. Life spans are fixed.
