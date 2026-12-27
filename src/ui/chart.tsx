@@ -46,7 +46,7 @@ function draw(options: ChartProps, width: number): Element {
     marginTop: MARGIN_TOP,
     marginBottom: MARGIN_BOTTOM,
     style: { background: "transparent", color: "#34485F", fontSize: "15px", fontFamily: "inherit", overflow: "visible" },
-    x: { domain: yearsOf(options), ticks: width < 500 ? 4 : 7, tickFormat: (y: number) => String(y), tickSize: 0, label: null },
+    x: { domain: yearsOf(options), ticks: width < 330 ? 3 : width < 500 ? 4 : 7, tickFormat: (y: number) => String(y), tickSize: 0, label: null },
     y: { domain: [0, top], nice: true, ticks: 5, tickFormat: compact, tickSize: 0, label: null },
     marks: [
       Plot.gridY({ stroke: "#7FA6CC", strokeOpacity: 0.45, ticks: 5 }),
