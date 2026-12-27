@@ -182,10 +182,10 @@
     },
     {
       "id": "volatility-equity",
-      "value": 0.2,
+      "value": 0.195,
       "basis": "nominal",
       "asOf": "2026-12-27",
-      "source": "Gemessen: deutsche Aktienkurse 1960 bis 2025, OECD über FRED",
+      "source": "Gemessen: MSCI World in DM und Euro 1970 bis 2024, Renditedreieck von Scalable Capital",
       "note": "Übliche Abweichung im Jahr"
     },
     {

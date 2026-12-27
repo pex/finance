@@ -71,10 +71,11 @@ out: the partner's money, and house and company unless sold.
   per year. `simulation.seed` and `simulation.runs` in the plan change the draws, the same seed gives the same result.
 - The assumed return is the median path. Yearly fluctuations are log-normal, their size comes from the optional
   assumptions `volatility-*`. Defaults and correlations are in `src/engine/returns/random.ts`.
-- Measured are the fluctuation of equity (20 %, German share prices 1960 to 2025, OECD via FRED, series
-  [SPASTT01DEM661N](https://fred.stlouisfed.org/data/SPASTT01DEM661N)) and the size and persistence of inflation surprises
-  (World Bank via FRED, series [FPCPITOTLZGDEU](https://fred.stlouisfed.org/data/FPCPITOTLZGDEU)). A global fund usually
-  fluctuates somewhat less than German shares. All other fluctuations, the correlations and the mean returns are assumed.
+- Measured are the fluctuation of equity (19.5 %, MSCI World in DM and euros with net dividends, 1970 to 2024,
+  [return triangle](https://de.scalable.capital/assets/kcbf79ije7q7/4ierknd9Loj89ILZoMdi8Z/c3271244b1a9c89fdd202beb91e429a2/202501_MSCI_World_DEU_Renditedreiecke_Slides.pdf)
+  of Scalable Capital) and the size and persistence of inflation surprises (World Bank via FRED, series
+  [FPCPITOTLZGDEU](https://fred.stlouisfed.org/data/FPCPITOTLZGDEU)). All other fluctuations, the correlations and the
+  mean returns are assumed. The index data itself may not be passed on and is not in this repo.
 - The app marks these inputs by the words "Gemessen" and "Annahme" in `source`.
 - Inflation surprises carry over to the following years, as in German data since 1960.
 - The curves show the spread: 25th to 75th percentile, on the overview also 10th to 90th. The scale fits the inner band,

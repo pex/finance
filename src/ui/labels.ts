@@ -28,7 +28,7 @@ const OWN_ASSUMPTION = "Annahme der App, ohne Messung";
 
 /** Sources of the defaults. The words "Gemessen" and "Annahme" decide how the app marks a value, also in plan files. */
 export const VOLATILITY_SOURCES: Record<VolatilityId, string> = {
-  "volatility-equity": "Gemessen: deutsche Aktienkurse 1960 bis 2025, OECD über FRED",
+  "volatility-equity": "Gemessen: MSCI World in DM und Euro 1970 bis 2024, Renditedreieck von Scalable Capital",
   "volatility-bonds": OWN_ASSUMPTION,
   "volatility-cash": OWN_ASSUMPTION,
   "volatility-property": OWN_ASSUMPTION,
@@ -77,7 +77,7 @@ export const SIMPLIFICATIONS = [
   "Ein Schritt je Jahr, nur Kredite werden monatlich gerechnet.",
   "Basisplan und Szenarien rechnen jedes Jahr mit derselben Rendite. Nur die Simulation lässt Renditen und Inflation schwanken.",
   "In der Simulation wächst das Geld in der Hälfte der Verläufe schneller als angenommen, in der anderen langsamer. Schlechte Aktienjahre folgen zufällig aufeinander, extreme Einbrüche sind eher zu selten.",
-  "Die Schwankung der Aktien ist an deutschen Kursen gemessen. Ein weltweit gestreutes Depot schwankt meist etwas weniger.",
+  "Die Schwankung der Aktien ist am MSCI World in Euro gemessen, also mit Wechselkursen. Einzelne Aktien und Länder schwanken meist stärker.",
   "Steuerrecht von heute, ohne Kirchensteuer. Steuererstattungen zählen schon in dem Jahr, für das sie gelten.",
   "Kindergeld oder Kinderfreibetrag, je nachdem, was günstiger ist. Alle Erwachsenen im Plan gelten als Eltern der Kinder, jedem Elternteil steht die Hälfte zu.",
   "Jede Person spart nur, was nach ihren eigenen Ausgaben übrig bleibt, höchstens die geplanten Sparraten.",
