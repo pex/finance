@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, onCleanup, Show, untrack, type Element } from "solid-js";
+import { createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import type { Simulation } from "../../engine/montecarlo.ts";
 import { formatPlan, planSchema, WITHDRAWAL_RULES, type Plan } from "../../schema.ts";
 import { compareYear, yearSign, yearTitle } from "../cards.ts";
@@ -8,8 +8,8 @@ import type { ViewProps } from "../main.tsx";
 import * as M from "../model.ts";
 import { SimulationFailed, Waiting } from "../parts.tsx";
 import { baseSimulation, finishedSimulation, halfOf, roughPeak, simulateVariant } from "../simulation.ts";
-import { byTopic, effectText, oddsText } from "../scenarios.ts";
-import { StatusIcon, StatusLegend, StatusTag } from "../status.tsx";
+import { byTopic, compare, hasRule, type Odds, type Verdict } from "../scenarios.ts";
+import { ChangeTag, StatusIcon, StatusLegend, StatusTag, ToneIcon } from "../status.tsx";
 import { SpreadSwitch, spreadShown, YearChart } from "../year-chart.tsx";
 
 interface Slider {
@@ -163,15 +163,30 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
   }, { lazy: true });
   const safetyText = (s: Simulation) => `${M.outOf100(s)} von 100`;
   const leanText = (s: Simulation) => (s.leanest ? `${Math.round(s.leanest.median * 100)} %` : "–");
-  /** Without a rule that cuts expenses, the middle case says nothing beyond "x von 100". */
-  const hasRule = () => plan.household.withdrawal.rule !== "need" || variantRule() !== "need";
   // In development Solid warns about abandoned flights here. That is fine: the work only starts after the wait.
-  /** Shows "…" after every change until the new result is there. */
-  const Later = (props: { children: Element }) => <Waiting fallback="…" failed="–" on={[variant(), attempt()]}>{props.children}</Waiting>;
 
   // --- Comparison ----------------------------------------------------------------------
-  const headline = () =>
-    same() ? "Noch wie im Basisplan"
+  const compared = (odds: Odds | null) =>
+    compare(who, { plan, metrics: baseMetrics, rows: base }, { plan: variant(), metrics: m(), rows: rows() }, odds);
+  const Result = (props: { verdict: Verdict }) => (
+    <>
+      <h2 class="result">{!same() && props.verdict.tone && <ToneIcon tone={props.verdict.tone} />}{same() ? "Noch wie im Basisplan" : props.verdict.headline}</h2>
+      <dl class="outcomes">
+        <For each={props.verdict.figures}>
+          {(f) => (
+            <div class={{ minor: f.minor === true }}>
+              <dt>{f.name}</dt>
+              <dd><strong>{f.value}</strong>{f.note && <> <span class="note">{f.note}</span></>}</dd>
+              <dd class="change">{!same() && f.change && <ChangeTag change={f.change} />}</dd>
+            </div>
+          )}
+        </For>
+      </dl>
+    </>
+  );
+  /** For the curve, which has no text of its own. */
+  const description = () =>
+    same() ? "Wie im Basisplan."
     : child ? `Dann sind es mit 18 etwa ${thousands(M.childAt18(variant(), who)?.value ?? 0)}.`
     : `Dann reicht ${M.savingsOf(plan, who)}${M.reachPhrase(variant(), who, m())}.`;
   const explanation = () =>
@@ -179,8 +194,19 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
     : `${same() ? "" : `${M.laterText(m())} `}Im Basisplan reicht es${M.reachPhrase(plan, who, baseMetrics)}. ${same() ? M.laterText(baseMetrics) : ""}`.trim();
   const value = (r: M.Row) => ({ year: r.year, value: M.curveValue(r, child) });
   const money = (n: number | null, f = euro) => (n === null ? "–" : f(n));
-  const Line = (props: { name: string; detail?: string; base: Element; variant: Element }) => (
-    <tr><th scope="row">{props.name}{props.detail && <span class="muted small">{props.detail}</span>}</th><td>{props.base}</td><td>{props.variant}</td></tr>
+  /** What differs from the plan stands out, the rest steps back. */
+  const Line = (props: { name: string; detail?: string; base: string; variant: string; difference?: string | null; status?: [M.Status, M.Status] }) => (
+    <tr class={{ same: props.base === props.variant }}>
+      <th scope="row">{props.name}{props.detail && <span class="muted small">{props.detail}</span>}</th>
+      <td>{props.status ? <StatusTag status={props.status[0]} /> : props.base}</td>
+      <td>{props.status ? <StatusTag status={props.status[1]} /> : props.variant}{props.difference && <span class="difference">{props.difference}</span>}</td>
+    </tr>
+  );
+  /** Shows "…" after every change until the new result is there. */
+  const LaterLine = (props: { name: string; detail?: string; read: () => [base: string, variant: string] }) => (
+    <Waiting on={[variant(), attempt()]} fallback={<Line name={props.name} detail={props.detail} base="…" variant="…" />} failed={<Line name={props.name} detail={props.detail} base="–" variant="–" />}>
+      <Line name={props.name} detail={props.detail} base={props.read()[0]} variant={props.read()[1]} />
+    </Waiting>
   );
 
   const Head = () => (
@@ -253,9 +279,17 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
         </div>
         <div class="stage">
           <section class="card compare" aria-label="Vergleich">
-            <div class="result-line"><h2 class="result">{headline()}</h2><SpreadSwitch /></div>
-            <p class="effect" role="status">{same() ? "Wähle ein Szenario, um die Wirkung zu sehen." : effectText(who, { plan, metrics: baseMetrics, rows: base }, { plan: variant(), metrics: m(), rows: rows() })}{!same() && !child && <> <Later>{oddsText(planSimulation(), simulation())}</Later></>}</p>
-            <YearChart label={headline()} line={base.map(value)} variant={same() ? undefined : rows().map(value)} bands={bands()} reserve={reserve()} height={230} compact
+            <div class="results">
+              <SpreadSwitch />
+              <div role="status">
+                <Show when={!child && !same()} fallback={<Result verdict={compared(null)} />}>
+                  <Waiting on={[variant(), attempt()]} fallback={<Result verdict={compared(null)} />} failed={<Result verdict={compared(null)} />}>
+                    <Result verdict={compared({ base: planSimulation(), variant: simulation() })} />
+                  </Waiting>
+                </Show>
+              </div>
+            </div>
+            <YearChart label={description()} line={base.map(value)} variant={same() ? undefined : rows().map(value)} bands={bands()} reserve={reserve()} height={200} compact
               year={year()} sign={yearSign(variant(), who, baseRow(), same() ? undefined : { variant: variantRow() }, range())} events={events()} onYear={setPicked} />
           </section>
           <section class="card compare" aria-labelledby="adjust-title">
@@ -303,7 +337,7 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
                 <Head />
                 <tbody>
                   <For each={compareYear(plan, who, row().a, row().b)}>
-                    {(x) => <Line name={x.name} detail={x.detail} base={x.base} variant={<>{x.variant}{x.difference && <span class="difference">{x.difference}</span>}</>} />}
+                    {(x) => <Line name={x.name} detail={x.detail} base={x.base} variant={x.variant} difference={x.difference} />}
                   </For>
                 </tbody>
               </table>
@@ -319,15 +353,15 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
               <Show when={!child} fallback={<Line name="Depot mit 18" base={thousands(M.childAt18(plan, who)?.value ?? 0)} variant={thousands(M.childAt18(variant(), who)?.value ?? 0)} />}>
                 <Line name="Vermögen bei Rentenbeginn" base={money(baseMetrics.assetsAtRetirement, thousands)} variant={money(m().assetsAtRetirement, thousands)} />
                 <Line name="Monatlich aus Erspartem" detail="im ersten vollen Rentenjahr" base={money(M.fromSavings(baseMetrics))} variant={money(M.fromSavings(m()))} />
-                <Line name="Trägt es durch die Rente?" base={<StatusTag status={M.statusOf(baseMetrics)} />} variant={<StatusTag status={M.statusOf(m())} />} />
+                <Line name="Trägt es durch die Rente?" base={M.statusOf(baseMetrics)} variant={M.statusOf(m())} status={[M.statusOf(baseMetrics), M.statusOf(m())]} />
                 <Line name="Das Ersparte reicht" base={M.reachText(plan, who, baseMetrics)} variant={M.reachText(variant(), who, m())} />
                 <Line name="Gedeckte Ausgaben" detail="im knappsten Rentenjahr" base={M.leanestText(baseMetrics)} variant={M.leanestText(m())} />
                 <For each={adults.filter((a) => who === "all" || a.id === who)}>
-                  {(a) => <Line name={`Rente ${a.name} frühestens`} base={M.earliestText(plan, a)} variant={<Later>{earliest().get(a.id)}</Later>} />}
+                  {(a) => <LaterLine name={`Rente ${a.name} frühestens`} read={() => [M.earliestText(plan, a), earliest().get(a.id)!]} />}
                 </For>
-                <Line name="Reicht in der Simulation" base={<Later>{safetyText(planSimulation())}</Later>} variant={<Later>{safetyText(simulation())}</Later>} />
-                <Show when={hasRule()}>
-                  <Line name="Gedeckte Ausgaben" detail="im knappsten Jahr der Simulation, mittlerer Fall" base={<Later>{leanText(planSimulation())}</Later>} variant={<Later>{leanText(simulation())}</Later>} />
+                <LaterLine name="Reicht in der Simulation" read={() => [safetyText(planSimulation()), safetyText(simulation())]} />
+                <Show when={hasRule(plan, variant())}>
+                  <LaterLine name="Gedeckte Ausgaben" detail="im knappsten Jahr der Simulation, mittlerer Fall" read={() => [leanText(planSimulation()), leanText(simulation())]} />
                 </Show>
               </Show>
             </tbody>
