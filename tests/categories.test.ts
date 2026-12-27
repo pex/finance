@@ -43,7 +43,7 @@ it("marks which inputs of the simulation are measured, also without values in th
   const bare = { ...plan, assumptions: plan.assumptions.filter((a) => !a.id.startsWith("volatility-")) };
   expect(origins(bare)).toEqual(origins());
   expect(origins(bare)).toMatchObject({
-    "Schwankung Aktien": "measured 20,0 %",
+    "Schwankung Aktien": "measured 19,5 %",
     "Schwankung Immobilie": "assumed 10,0 %",
     "Nachwirken der Inflation": "measured 77,0 %",
     "Aktien und Inflation": "assumed −0,2",

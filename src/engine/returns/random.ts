@@ -5,13 +5,13 @@ import { nominalReturns, plannedInflation } from "./fixed.ts";
 /**
  * Used where the plan has no value of its own. Standard deviation per year, for inflation of the yearly surprise.
  * Measured, sources also in src/ui/labels.ts:
- * - Equity: 0.204, log changes of German share prices from December to December, 1960 to 2025.
- *   OECD via FRED, series SPASTT01DEM661N. A single country usually moves more than a global fund.
+ * - Equity: 0.195, log returns of the MSCI World in DM and euros with net dividends, calendar years 1970 to 2024.
+ *   Return triangle of Scalable Capital, link in the README. The index data may not be passed on, so it is not in this repo.
  * - Inflation: 0.012, what is left after the persistence below. World Bank via FRED, series FPCPITOTLZGDEU.
  * The others are own assumptions.
  */
 export const DEFAULT_VOLATILITY: Record<VolatilityId, number> = {
-  "volatility-equity": 0.2,
+  "volatility-equity": 0.195,
   "volatility-bonds": 0.06,
   "volatility-cash": 0.01,
   "volatility-property": 0.1,
