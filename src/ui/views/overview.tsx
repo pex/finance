@@ -6,10 +6,11 @@ import { ageAtYearEnd } from "../../engine/time.ts";
 import { flowSummary, keyFigures, savingsCard, wealthCard, yearSign, yearTitle, type CardData } from "../cards.ts";
 import { Chart, isCut, type Band } from "../chart.tsx";
 import { moneyFlows } from "../flows.ts";
-import { day, euro, pct, thousands } from "../format.ts";
+import { euro, pct, thousands } from "../format.ts";
 import type { ViewProps } from "../main.tsx";
 import * as M from "../model.ts";
 import { Fold, Legend, SimulationFailed, Waiting } from "../parts.tsx";
+import { ProgressCard } from "../progress-card.tsx";
 import { Sankey } from "../sankey.tsx";
 import { baseSimulation, finishedSimulation, halfOf, mostOf, roughPeak } from "../simulation.ts";
 import { StatusLine } from "../status.tsx";
@@ -41,7 +42,7 @@ const Breakdown = (props: { data: CardData }) => {
   );
 };
 
-export function Overview({ plan, who, setWho, picked, setPicked }: ViewProps) {
+export function Overview({ plan, who, setWho, picked, setPicked, replacePlan }: ViewProps) {
   const child = M.isChild(plan, who);
   const view = M.viewOf(who);
   // For children the curve ends at 30, it says nothing useful after that.
@@ -108,7 +109,6 @@ export function Overview({ plan, who, setWho, picked, setPicked }: ViewProps) {
   const TABS: { id: Tab; name: string }[] = [{ id: "flows", name: "Geldfluss" }, { id: "wealth", name: "Vermögen" }];
 
   // --- Below the curve -----------------------------------------------------------------------
-  const deviation = who === "all" ? M.planDeviation(plan) : null;
   const stale = plan.assumptions.filter((a) => M.isStale(a.asOf)).length;
   const inheritance = who === "all" ? M.inheritanceNote(plan, rows) : null;
   const columns: { name: string; of: (r: M.Row) => number }[] = child
@@ -171,12 +171,10 @@ export function Overview({ plan, who, setWho, picked, setPicked }: ViewProps) {
           {!child && <p>Ohne Schwankungen, aber mit {pct(equity - BAND)} statt {pct(equity)} Aktienrendite reicht es{M.reachPhrase(plan, who, M.metrics(lowPlan, view))}.</p>}
         </Fold>
         {inheritance && <Fold title="Erbfall" fact={`${inheritance.year} · ${thousands(inheritance.tax)} Steuer`}><p>{inheritance.text}</p></Fold>}
-        {(who === "all" || stale > 0) && (
-          <Fold title="Stand" fact={stale > 0 ? <span class="tag stale">{stale} veraltet</span> : day(plan.household.asOf)}>
-            {who === "all" && (deviation
-              ? <p><strong>{euro(Math.abs(deviation.actual - deviation.planned))} {deviation.actual >= deviation.planned ? "über" : "unter"} dem Plan.</strong> {euro(deviation.actual)} am {day(deviation.date)}, geplant waren {euro(deviation.planned)}.</p>
-              : <p>Ob ihr im Plan liegt, zeigt sich mit dem nächsten vollständigen Stand der Konten und Depots.</p>)}
-            {stale > 0 && <p>{stale === 1 ? "Eine Annahme ist älter als ein Jahr." : `${stale} Annahmen sind älter als ein Jahr.`} <a href="#annahmen">Annahmen prüfen</a></p>}
+        <ProgressCard plan={plan} who={who} simulation={simulation} replacePlan={replacePlan} />
+        {stale > 0 && (
+          <Fold title="Annahmen" fact={<span class="tag stale">{stale} veraltet</span>}>
+            <p>{stale === 1 ? "Eine Annahme ist älter als ein Jahr." : `${stale} Annahmen sind älter als ein Jahr.`} <a href="#annahmen">Annahmen prüfen</a></p>
           </Fold>
         )}
         <Fold title="Jahr für Jahr" fact={`${first} bis ${last}`}>

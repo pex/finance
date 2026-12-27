@@ -27,3 +27,6 @@ const run = <T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDB
 export const recall = (): Promise<Remembered | undefined> => run("readonly", (s) => s.get("current"));
 export const remember = (plan: Remembered) => run("readwrite", (s) => s.put(plan, "current"));
 export const forget = () => run("readwrite", (s) => s.delete("current"));
+
+/** A remembered plan follows changes made in the app. Without one, or if the browser refuses, nothing happens. */
+export const refreshRemembered = (plan: Remembered): Promise<unknown> => recall().then((old) => old && remember(plan)).catch(() => {});

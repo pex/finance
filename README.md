@@ -96,6 +96,8 @@ below `minimumShare` of the plan while there is money left. "The money lasts" th
 compare rules by the leanest year as well.
 
 ## Simplifications
+- Actual totals are compared with the plan spread evenly over the year, one-off payments included. The usual range
+  comes from the simulation and is an estimate within a year.
 - One-off income is tax-free unless `taxedAs` is `employment`. A bonus is then taxed at the normal schedule, without the
   Fünftelregelung (a relief for some multi-year payments).
 - Withdrawal rules start with the first full year in which all adults are retired. Rates count after tax on sales.

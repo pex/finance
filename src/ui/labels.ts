@@ -86,6 +86,7 @@ export const SIMPLIFICATIONS = [
   "Entnahmeregeln kürzen den Alltag nur bis zum Mindestbedarf. Mit einer Regel heißt „das Ersparte reicht“, dass dieser Mindestbedarf gedeckt ist.",
   "Einmalige Einnahmen sind steuerfrei, außer sie sind im Plan als Gehalt gekennzeichnet, etwa eine Tantieme.",
   "Gesetzliche Rente ab 63 mit Abschlägen, ohne Prüfung der Wartezeit.",
+  "Tatsächliche Stände werden mit einem Plan verglichen, der alles gleichmäßig über das Jahr verteilt, auch einmalige Zahlungen.",
   "Das Erbe geht ganz an die überlebende Person, die Kinder erben nicht.",
 ];
 

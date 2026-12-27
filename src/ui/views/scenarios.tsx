@@ -1,7 +1,8 @@
 import { createDeferred, createMemo, createSignal, For, onCleanup, refresh, Show, untrack } from "solid-js";
 import type { Simulation } from "../../engine/montecarlo.ts";
-import { formatPlan, planSchema, WITHDRAWAL_RULES, type Plan } from "../../schema.ts";
+import { planSchema, WITHDRAWAL_RULES, type Plan } from "../../schema.ts";
 import { compareYear, yearSign, yearTitle } from "../cards.ts";
+import { downloadPlan } from "../download.ts";
 import { euro, pct, thousands } from "../format.ts";
 import { RULE_LABELS } from "../labels.ts";
 import type { ViewProps } from "../main.tsx";
@@ -238,11 +239,7 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
     dialog.close();
     const scenario = scenarioOf(choice(), M.slug(name, plan.scenarios.map((s) => s.id)), name);
     const next = planSchema.parse({ ...plan, scenarios: [...plan.scenarios, scenario] });
-    const url = URL.createObjectURL(new Blob([formatPlan(next)], { type: "application/json" }));
-    const now = new Date();
-    const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
-    Object.assign(document.createElement("a"), { href: url, download: `plan-${date}-${scenario.id}.json` }).click();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    downloadPlan(next, scenario.id);
     replacePlan(next);
   };
 

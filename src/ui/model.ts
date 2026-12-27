@@ -164,30 +164,6 @@ export const isStale = (asOf: string, today = new Date()) => {
   return new Date(asOf) < limit;
 };
 
-/** Compares the latest snapshot with the plan, interpolated linearly between year ends. In euros of the snapshot date. */
-export function planDeviation(plan: Plan): { date: string; actual: number; planned: number } | null {
-  const latest = plan.snapshots.filter((s) => s.date > plan.household.asOf).sort((a, b) => a.date.localeCompare(b.date)).at(-1);
-  if (!latest) return null;
-  const adultIds = new Set(adultsOf(plan).map((p) => p.id));
-  const covered = plan.positions
-    .filter((p) => p.kind === "depot" || p.kind === "account")
-    .filter((p) => p.coversRetirement && p.owners.every((o) => adultIds.has(o.person)));
-  const values = new Map(latest.values.map((v) => [v.position, v.value]));
-  if (covered.some((p) => !values.has(p.id))) return null;
-  const year = Number(latest.date.slice(0, 4));
-  const rows = project(plan);
-  const end = rows.find((r) => r.year === year);
-  if (!end) return null;
-  const previous = rows.find((r) => r.year === year - 1);
-  const start = previous ? previous.liquid * previous.priceEnd : covered.reduce((s, p) => s + p.value, 0);
-  const elapsed = (Date.parse(latest.date) - Date.parse(`${year}-01-01`)) / (365.25 * 864e5);
-  return {
-    date: latest.date,
-    actual: covered.reduce((s, p) => s + values.get(p.id)!, 0),
-    planned: start + (end.liquid * end.priceEnd - start) * Math.min(1, elapsed),
-  };
-}
-
 /** Per month in the first full year of retirement. Pensions can exceed the expenses, then nothing comes from the savings. */
 export const fromSavings = (m: Metrics) => (m.monthlyGap === null ? null : Math.max(0, m.monthlyGap));
 

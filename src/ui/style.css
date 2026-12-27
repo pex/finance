@@ -156,11 +156,14 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; background: var(--sky
 .fold summary { display: flex; gap: 12px; align-items: center; min-height: 64px; margin: 0 calc(-1 * var(--side)); padding: 0 var(--side); border-radius: 20px; list-style: none; white-space: nowrap; cursor: pointer; }
 .fold summary::-webkit-details-marker { display: none; }
 .fold summary h2 { flex: 1; }
-.fold summary svg { flex: none; color: var(--blue); }
-.fold[open] summary svg { transform: rotate(180deg); }
+.fold summary > svg { flex: none; color: var(--blue); }
+.fold[open] summary > svg { transform: rotate(180deg); }
 .fold-body { padding-bottom: 20px; }
 .fold-body > p:first-child { margin-top: 0; }
-.years-table td:last-child { font-weight: 600; }
+.years-table td:last-child, .progress-table td:last-child { font-weight: 600; }
+.progress-table { margin: 16px 0; }
+.fold-body .entry { margin-top: 14px; }
+.fold-body dialog { max-height: calc(100dvh - 32px); overflow-y: auto; }
 .sankey { margin-top: 20px; }
 .sankey svg { display: block; width: 100%; overflow: visible; font-size: 15px; }
 .sankey svg text { fill: var(--ink); }
@@ -383,6 +386,8 @@ nav a:not([aria-current]):active::before, .sign button:not([aria-disabled]):acti
   .facts strong { font-size: 17px; text-align: right; }
   .lines dd { font-size: 17px; white-space: normal; max-width: 45%; }
   th, td { padding: 9px 3px; font-size: 15px; }
+  /* Actual total and difference already tell the planned one. */
+  .progress-table :is(th, td):nth-child(3) { display: none; }
 }
 @media (max-width: 360px) {
   .sign button { width: 28px; }
@@ -392,6 +397,8 @@ nav a:not([aria-current]):active::before, .sign button:not([aria-disabled]):acti
   .hero { padding: 20px 14px; }
   .fold { --side: 14px; padding: 0 14px; }
   .fold summary { gap: 8px; }
+  .fold summary .tone { padding: 1px 8px; font-size: 14px; }
+  .fold summary .tone svg { display: none; }
   .fold summary .muted { font-size: 15px; }
   .figures dt, .figures dd > span { font-size: 14px; }
   .figures dd { font-size: 17px; }
