@@ -141,8 +141,6 @@ export function Scenarios({ plan, who, replacePlan }: ViewProps) {
     : `${same() ? "" : `${M.laterText(m())} `}Im Basisplan reicht es${M.reachPhrase(plan, who, baseMetrics)}. ${same() ? M.laterText(baseMetrics) : ""}`.trim();
   const value = (r: M.Row) => ({ year: r.year, value: M.curveValue(r, child) });
   const money = (n: number | null, f = euro) => (n === null ? "–" : f(n));
-  /** Pensions can exceed the expenses, then nothing comes from the savings. */
-  const fromSavings = (x: M.Metrics) => (x.monthlyGap === null ? null : Math.max(0, x.monthlyGap));
   const Line = (props: { name: string; detail?: string; base: Element; variant: Element }) => (
     <tr><th scope="row">{props.name}{props.detail && <span class="muted small">{props.detail}</span>}</th><td>{props.base}</td><td>{props.variant}</td></tr>
   );
@@ -214,7 +212,7 @@ export function Scenarios({ plan, who, replacePlan }: ViewProps) {
             <tbody>
               <Show when={!child} fallback={<Line name="Depot mit 18" base={thousands(M.childAt18(plan, who)?.value ?? 0)} variant={thousands(M.childAt18(variant(), who)?.value ?? 0)} />}>
                 <Line name="Vermögen bei Rentenbeginn" base={money(baseMetrics.assetsAtRetirement, thousands)} variant={money(m().assetsAtRetirement, thousands)} />
-                <Line name="Monatlich aus Erspartem" detail="im ersten vollen Rentenjahr" base={money(fromSavings(baseMetrics))} variant={money(fromSavings(m()))} />
+                <Line name="Monatlich aus Erspartem" detail="im ersten vollen Rentenjahr" base={money(M.fromSavings(baseMetrics))} variant={money(M.fromSavings(m()))} />
                 <Line name="Trägt es durch die Rente?" base={<StatusTag status={M.statusOf(baseMetrics)} />} variant={<StatusTag status={M.statusOf(m())} />} />
                 <Line name="Das Ersparte reicht" base={M.reachText(plan, who, baseMetrics)} variant={M.reachText(variant(), who, m())} />
                 <Line name="Gedeckte Ausgaben" detail="im knappsten Rentenjahr" base={M.leanestText(baseMetrics)} variant={M.leanestText(m())} />

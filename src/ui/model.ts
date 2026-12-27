@@ -181,6 +181,9 @@ export function planDeviation(plan: Plan): { date: string; actual: number; plann
 }
 
 /** Smallest covered share of the planned expenses in retirement, for one projection. */
+/** Per month in the first full year of retirement. Pensions can exceed the expenses, then nothing comes from the savings. */
+export const fromSavings = (m: Metrics) => (m.monthlyGap === null ? null : Math.max(0, m.monthlyGap));
+
 export const leanestText = (m: Metrics) =>
   m.leanest === null ? "–" : `${Math.round(m.leanest.share * 100)} %`;
 
@@ -192,7 +195,7 @@ export function outOf100({ successes, runs }: { successes: number; runs: number 
 }
 
 /** Explains the inheritance tax in the household view: who dies, who inherits, and what it does to the curve. */
-export function inheritanceNote(plan: Plan, rows: readonly Row[]): string | null {
+export function inheritanceNote(plan: Plan, rows: readonly Row[]): { year: number; tax: number; text: string } | null {
   const index = rows.findIndex((r) => r.inheritanceTax > 0);
   const row = rows[index];
   const dead = adultsOf(plan).find((p) => row && ageAtYearEnd(p, row.year) === p.planningAge + 1);
@@ -207,12 +210,13 @@ export function inheritanceNote(plan: Plan, rows: readonly Row[]): string | null
   const effect = row.shortfall >= row.inheritanceTax / 2
     ? `${illiquid ? `Besteuert wird auch der Anteil an ${illiquid}. ` : ""}Das verfügbare Vermögen reicht nicht, um die Steuer zu bezahlen.`
     : before - row.liquid >= row.inheritanceTax / 2 ? "Daher der Knick in der Kurve." : "";
-  return [
+  const text = [
     `Gerechnet wird, dass ${dead.name} ${dead.planningAge} Jahre alt wird und ${heir.name} ab ${row.year} alles erbt.`,
     `Darauf fallen etwa ${thousands(row.inheritanceTax)} Erbschaftsteuer an.`,
     effect,
     married ? "Der Freibetrag liegt mit Ehe bei 500.000 €." : "Ohne Ehe liegt der Freibetrag zwischen Partnern bei 20.000 €, mit Ehe bei 500.000 €.",
   ].filter(Boolean).join(" ");
+  return { year: row.year, tax: row.inheritanceTax, text };
 }
 
 // --- Variant ----------------------------------------------------------------------

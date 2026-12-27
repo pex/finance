@@ -118,7 +118,7 @@ it("explains the inheritance tax and blames it for a kink only if there is one",
   const house = { kind: "property", id: "house", name: "Haus", owners: own("a"), value: 400_000, acquisitionCost: 400_000, purchaseMonth: "2015-01", ownerOccupied: true };
   const note = (positions: object[], b = {}) => {
     const plan = flatPlan({ b: { birthMonth: "1985-01", ...b }, positions });
-    return inheritanceNote(plan, project(plan));
+    return inheritanceNote(plan, project(plan))?.text ?? null;
   };
   const rich = note([account("cash", own("a"), 1_000_000)])!;
   expect(rich).toContain("dass A 80 Jahre alt wird und B ab 2061 alles erbt");
