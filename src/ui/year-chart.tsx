@@ -9,6 +9,14 @@ import { Timeline } from "./timeline.tsx";
 /** A finger has to move this far sideways before it picks a year. Otherwise scrolling past the curve would change it. */
 const DRAG = 6;
 
+/** Kept while the page is open, the same for all curves. */
+const [spreadShown, setSpreadShown] = createSignal(true);
+export { spreadShown };
+
+export const SpreadSwitch = () => (
+  <label class="spread-switch"><input type="checkbox" checked={spreadShown()} onChange={(e) => setSpreadShown(e.currentTarget.checked)} />Schwankungen zeigen</label>
+);
+
 /** The curve picks a year by click or drag. The slider below does the same for keyboards and screen readers. */
 export function YearChart(props: ChartProps & { events: Milestone[]; year: number; sign: Sign; compact?: boolean; onYear: (year: number) => void }) {
   const [width, measure] = createWidth();
@@ -99,7 +107,7 @@ export function YearChart(props: ChartProps & { events: Milestone[]; year: numbe
         <Show when={width() > 0}>
           <svg aria-hidden="true" width={width()} height={props.height}>
             <g class="variant-curve" opacity={props.variant ? "1" : "0"}>
-              <path d={between()} fill={ORANGE} opacity="0.14" />
+              <path d={between()} fill={ORANGE} opacity={props.bands?.length ? "0" : "0.14"} />
               <path d={`M${path(second())}`} fill="none" stroke={ORANGE} stroke-width="3.5" stroke-dasharray="9 5" />
             </g>
             <Show when={preview() !== null && preview() !== props.year}>

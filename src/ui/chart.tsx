@@ -6,11 +6,17 @@ export interface Point {
   year: number;
   value: number;
 }
+export interface Band {
+  fill: string;
+  points: { year: number; low: number; high: number }[];
+  /** The scale ignores this band, so its top may be cut off. */
+  cut?: boolean;
+}
 export interface ChartProps {
   label: string;
   line: Point[];
   /** Drawn from back to front. */
-  bands?: { fill: string; points: { year: number; low: number; high: number }[] }[];
+  bands?: Band[];
   /** Leaves room for a second curve, which YearChart draws. It can end in another year. */
   variant?: Point[];
   height: number;
@@ -21,7 +27,7 @@ const MARGIN_TOP = 12;
 export const MARGIN_BOTTOM = 28;
 
 const highest = (o: ChartProps) =>
-  Math.max(1, ...o.line.map((p) => p.value), ...(o.variant ?? []).map((p) => p.value), ...(o.bands ?? []).flatMap((b) => b.points.map((p) => p.high)));
+  Math.max(1, ...o.line.map((p) => p.value), ...(o.variant ?? []).map((p) => p.value), ...(o.bands ?? []).filter((b) => !b.cut).flatMap((b) => b.points.map((p) => p.high)));
 
 export const yearsOf = (o: Pick<ChartProps, "line" | "variant">): [first: number, last: number] =>
   [o.line[0]!.year, Math.max(o.line.at(-1)!.year, o.variant?.at(-1)?.year ?? 0)];
@@ -35,6 +41,12 @@ export function chartScales(options: ChartProps, width: number): { x: (year: num
     y: (value) => scale.apply(value) as number,
   };
 }
+
+/** Whether a band goes on above the chart. */
+export const isCut = (o: ChartProps): boolean => {
+  const { y } = chartScales(o, 0);
+  return (o.bands ?? []).some((b) => b.points.some((p) => y(p.high) < MARGIN_TOP));
+};
 
 function draw(options: ChartProps, width: number): Element {
   const top = highest(options);
@@ -50,7 +62,7 @@ function draw(options: ChartProps, width: number): Element {
     y: { domain: [0, top], nice: true, ticks: 5, tickFormat: compact, tickSize: 0, label: null },
     marks: [
       Plot.gridY({ stroke: "#7FA6CC", strokeOpacity: 0.45, ticks: 5 }),
-      ...(options.bands ?? []).map((b) => Plot.areaY(b.points, { x: "year", y1: "low", y2: "high", fill: b.fill })),
+      ...(options.bands ?? []).map((b) => Plot.areaY(b.points, { x: "year", y1: "low", y2: "high", fill: b.fill, clip: b.cut })),
       Plot.lineY(options.line, { x: "year", y: "value", stroke: "#1558B0", strokeWidth: 3.5, strokeLinejoin: "round" }),
     ],
   });

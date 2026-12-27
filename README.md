@@ -77,6 +77,8 @@ out: the partner's money, and house and company unless sold.
   fluctuates somewhat less than German shares. All other fluctuations, the correlations and the mean returns are assumed.
 - The app marks these inputs by the words "Gemessen" and "Annahme" in `source`.
 - Inflation surprises carry over to the following years, as in German data since 1960.
+- The curves show the spread: 25th to 75th percentile, on the overview also 10th to 90th. The scale fits the inner band,
+  the outer one may be cut off at the top.
 - A plan and its variants face the same random paths, so differences come from the plan and not from chance.
 - No historical returns are included: the usual long-term data set forbids commercial use and requires the same license.
 

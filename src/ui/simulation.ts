@@ -1,6 +1,7 @@
 import type { View } from "../engine/index.ts";
 import type { Simulation } from "../engine/montecarlo.ts";
 import type { Plan } from "../schema.ts";
+import type { Band } from "./chart.tsx";
 import { viewOf } from "./model.ts";
 
 export interface Job {
@@ -38,3 +39,7 @@ export function baseSimulation(plan: Plan, who: string): Promise<Simulation> {
   result.catch(() => byPerson.delete(who));
   return result;
 }
+
+/** Half of the runs, and 80 of 100, as bands behind a curve. */
+export const halfOf = (s: Simulation): Band["points"] => s.years.map((y) => ({ year: y.year, low: y[25], high: y[75] }));
+export const mostOf = (s: Simulation): Band["points"] => s.years.map((y) => ({ year: y.year, low: y[10], high: y[90] }));
