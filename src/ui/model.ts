@@ -52,7 +52,7 @@ export const statusEvents = (m: Metrics): Milestone[] => [
   ...(m.lastsUntil !== null ? [{ name: "Erspartes aufgebraucht", year: m.lastsUntil + 1 }] : []),
 ];
 
-const genitive = (name: string) => (/[sßxz]$/i.test(name) ? `${name}’` : `${name}s`);
+export const genitive = (name: string) => (/[sßxz]$/i.test(name) ? `${name}’` : `${name}s`);
 
 /** "Erspartes" means accounts and depots that cover retirement, neither pensions nor the house or company. */
 export function savingsOf(plan: Plan, who: string): string {
@@ -150,6 +150,10 @@ export function childAt18(plan: Plan, id: string): { year: number; value: number
   return row ? { year: row.year, value: curveValue(row, true) } : null;
 }
 
+/** The year to look at first: the start of retirement, for children the year they turn 18. */
+export const startYear = (plan: Plan, who: string): number =>
+  (isChild(plan, who) ? childAt18(plan, who)?.year : metrics(plan, viewOf(who)).retirementYear) ?? plan.household.firstYear;
+
 export const isStale = (asOf: string, today = new Date()) => {
   const limit = new Date(today);
   limit.setFullYear(limit.getFullYear() - 1);
@@ -180,7 +184,6 @@ export function planDeviation(plan: Plan): { date: string; actual: number; plann
   };
 }
 
-/** Smallest covered share of the planned expenses in retirement, for one projection. */
 /** Per month in the first full year of retirement. Pensions can exceed the expenses, then nothing comes from the savings. */
 export const fromSavings = (m: Metrics) => (m.monthlyGap === null ? null : Math.max(0, m.monthlyGap));
 

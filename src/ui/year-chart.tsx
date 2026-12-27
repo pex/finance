@@ -1,0 +1,103 @@
+import { createMemo, createSignal, For, Show } from "solid-js";
+import { BLUE, INK, ORANGE, YELLOW } from "./colors.ts";
+import type { Sign } from "./cards.ts";
+import { Chart, chartScales, MARGIN_BOTTOM, MARGIN_LEFT, type ChartProps } from "./chart.tsx";
+import type { Milestone } from "./model.ts";
+import { Chevron, createWidth } from "./parts.tsx";
+import { Timeline } from "./timeline.tsx";
+
+/** A finger has to move this far sideways before it picks a year. Otherwise scrolling past the curve would change it. */
+const DRAG = 6;
+
+/** The curve picks a year by click or drag. The slider below does the same for keyboards and screen readers. */
+export function YearChart(props: ChartProps & { events: Milestone[]; year: number; sign: Sign; onYear: (year: number) => void }) {
+  const [width, measure] = createWidth();
+  const [preview, setPreview] = createSignal<number | null>(null);
+  /** Where the sign stays while its arrows are used, so that they do not move away from the pointer. */
+  const [held, setHeld] = createSignal<number | null>(null);
+  const first = () => props.line[0]!.year;
+  const last = () => props.line.at(-1)!.year;
+  const scales = createMemo(() => chartScales(props, width()));
+  const within = (year: number) => Math.min(last(), Math.max(first(), year));
+
+  const pick = (year: number) => {
+    setHeld(null);
+    setPreview(null);
+    if (year !== props.year) props.onYear(year);
+  };
+  const step = (by: number) => {
+    const x = scales().x(props.year);
+    setHeld((h) => h ?? x);
+    if (within(props.year + by) !== props.year) props.onYear(props.year + by);
+  };
+
+  const yearAt = (e: MouseEvent & { currentTarget: HTMLElement }) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    return within(Math.round(first() + ((e.clientX - box.left) / box.width) * (last() - first())));
+  };
+  let start: { x: number; y: number } | null = null;
+  const down = (e: PointerEvent & { currentTarget: HTMLElement }) => {
+    if (e.button !== 0) return;
+    if (e.pointerType === "touch") start = { x: e.clientX, y: e.clientY };
+    else {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      pick(yearAt(e));
+    }
+  };
+  const move = (e: PointerEvent & { currentTarget: HTMLElement }) => {
+    if (e.pointerType !== "touch") {
+      if (e.buttons & 1) pick(yearAt(e));
+      else setPreview(yearAt(e));
+      return;
+    }
+    if (start) {
+      const [dx, dy] = [Math.abs(e.clientX - start.x), Math.abs(e.clientY - start.y)];
+      if (dx < DRAG || dx < dy) return;
+      start = null;
+    }
+    pick(yearAt(e));
+  };
+
+  const Marker = (marker: { year: number }) => {
+    const dots = () => [
+      { point: props.line.find((p) => p.year === marker.year), fill: props.variant ? BLUE : YELLOW },
+      { point: props.variant?.find((p) => p.year === marker.year), fill: ORANGE },
+    ];
+    const x = () => scales().x(marker.year);
+    return (
+      <>
+        <line x1={x()} x2={x()} y1="0" y2={props.height - MARGIN_BOTTOM} stroke={INK} stroke-width="1.5" />
+        <For each={dots()}>{(d) => d.point && <circle cx={x()} cy={scales().y(d.point.value)} r="6" fill={d.fill} stroke={INK} stroke-width="2" />}</For>
+      </>
+    );
+  };
+
+  return (
+    <div class="year-chart">
+      <div class="sign" style={{ transform: `translateX(clamp(0px, calc(${held() ?? scales().x(props.year)}px - 50%), calc(${width()}px - 100%)))` }}
+        onPointerLeave={(e) => { if (e.pointerType !== "touch") setHeld(null); }}>
+        <button aria-label="Ein Jahr zurück" aria-disabled={props.year === first() ? "true" : undefined} onClick={() => step(-1)}><Chevron size={16} strokeWidth={2.2} /></button>
+        <div class={{ compared: props.sign.values.length > 1 }}>
+          <strong>{props.sign.when}</strong>
+          <div class="values"><For each={props.sign.values}>{(v) => <span class={v.kind}>{v.kind !== "only" && <i />}{v.name && <span class="name">{v.name}</span>}{v.text}</span>}</For></div>
+        </div>
+        <button aria-label="Ein Jahr vor" aria-disabled={props.year === last() ? "true" : undefined} onClick={() => step(1)}><Chevron size={16} strokeWidth={2.2} /></button>
+      </div>
+      <div class="plot" ref={measure}>
+        <Chart label={props.label} line={props.line} bands={props.bands} variant={props.variant} height={props.height} />
+        <Show when={width() > 0}>
+          <svg aria-hidden="true" width={width()} height={props.height}>
+            <Show when={preview() !== null && preview() !== props.year}>
+              <g opacity="0.35"><Marker year={preview()!} /></g>
+            </Show>
+            <Marker year={props.year} />
+          </svg>
+        </Show>
+        <div class="pick" style={{ left: `${MARGIN_LEFT}px` }} onPointerDown={down} onPointerMove={move} onPointerCancel={() => { start = null; }}
+          onPointerLeave={() => setPreview(null)} onClick={(e) => pick(yearAt(e))} />
+      </div>
+      <Timeline events={props.events} first={first()} last={last()} year={props.year} onYear={pick}
+        valueText={props.sign.values.map((v) => [v.name, v.text].filter(Boolean).join(" ")).join(", ")} />
+    </div>
+  );
+}

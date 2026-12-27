@@ -2,7 +2,7 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 import type { Plan } from "../../schema.ts";
 import type { Simulation } from "../../engine/montecarlo.ts";
 import { ageAtYearEnd } from "../../engine/time.ts";
-import { flowSummary, keyFigures, savingsCard, wealthCard, type CardData } from "../cards.ts";
+import { flowSummary, keyFigures, savingsCard, wealthCard, yearSign, yearTitle, type CardData } from "../cards.ts";
 import { Chart } from "../chart.tsx";
 import { moneyFlows } from "../flows.ts";
 import { day, euro, pct, thousands } from "../format.ts";
@@ -12,7 +12,7 @@ import { Fold, Legend, SimulationFailed, Waiting } from "../parts.tsx";
 import { Sankey } from "../sankey.tsx";
 import { baseSimulation } from "../simulation.ts";
 import { StatusLine } from "../status.tsx";
-import { Timeline } from "../timeline.tsx";
+import { YearChart } from "../year-chart.tsx";
 
 const BAND = 0.015;
 
@@ -38,7 +38,7 @@ const Breakdown = (props: { data: CardData }) => {
   );
 };
 
-export function Overview({ plan, who, setWho }: ViewProps) {
+export function Overview({ plan, who, setWho, picked, setPicked }: ViewProps) {
   const child = M.isChild(plan, who);
   const view = M.viewOf(who);
   // For children the curve ends at 30, it says nothing useful after that.
@@ -59,8 +59,7 @@ export function Overview({ plan, who, setWho }: ViewProps) {
   const simulation = createMemo(() => (attempt(), baseSimulation(plan, who)));
 
   // --- The selected year ---------------------------------------------------------------
-  const start = child ? grown?.year ?? first : Math.min(last, Math.max(first, result.retirementYear ?? first));
-  const [year, setYear] = createSignal(start);
+  const year = createMemo(() => Math.min(last, Math.max(first, picked() ?? M.startYear(plan, who))));
   const row = createMemo(() => rows.find((r) => r.year === year())!);
 
   // --- Curve -----------------------------------------------------------------------------
@@ -116,9 +115,9 @@ export function Overview({ plan, who, setWho }: ViewProps) {
             <p class="soft small">„Frühestens“ heißt: Das Ersparte {M.adultsOf(plan).length > 1 ? "des Haushalts reicht bis zum Ende, und die andere Person bleibt beim Plan" : "reicht bis zum Ende"}. <a href="#szenarien">Szenarien vergleichen</a></p>
           </>
         )}
-        <Chart label={`${stock} von ${thousands(line[0]!.value)} Ende ${first} bis ${thousands(line.at(-1)!.value)} Ende ${last}`}
-          line={line} bands={bands} marker={{ year: year(), value: value(row()) }} height={310} />
-        <Timeline events={events} first={first} last={last} year={year()} valueText={thousands(value(row()))} onYear={setYear} />
+        <YearChart label={`${stock} von ${thousands(line[0]!.value)} Ende ${first} bis ${thousands(line.at(-1)!.value)} Ende ${last}`}
+          line={line} bands={bands}
+          year={year()} sign={yearSign(plan, who, row())} events={events} onYear={setPicked} height={310} />
         <div class="hero-foot">
           <Legend items={[{ mark: "line", name: `Basisplan, Aktien ${pct(equity)}` }, { mark: "band", name: `${pct(equity - BAND)} bis ${pct(equity + BAND)}` }]} />
         </div>
@@ -127,8 +126,8 @@ export function Overview({ plan, who, setWho }: ViewProps) {
       <section class="card year-card">
         <div class="year-head">
           <div>
-            <h2>{year()} <span class="unit">{thousands(value(row()))} {child ? "im Depot" : "verfügbar"}</span></h2>
-            <p class="soft">{alive().map(({ p, age }) => `${p.name} ${age}`).join(" · ")}</p>
+            <h2>{yearTitle(plan, who, year())}</h2>
+            <p class="soft">{alive().map(({ p, age }) => `${p.name} ${age}`).concat(`${thousands(value(row()))} ${child ? "im Depot" : "verfügbar"}`).join(" · ")}</p>
           </div>
           {!child && (
             <div class="switch" role="group" aria-label="Ansicht wählen">
