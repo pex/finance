@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show, untrack } from "solid-js";
 import { simulationBasis } from "../categories.ts";
 import type { Plan } from "../../schema.ts";
 import type { Simulation } from "../../engine/montecarlo.ts";
@@ -11,7 +11,7 @@ import type { ViewProps } from "../main.tsx";
 import * as M from "../model.ts";
 import { Fold, Legend, SimulationFailed, Waiting } from "../parts.tsx";
 import { Sankey } from "../sankey.tsx";
-import { baseSimulation, halfOf, mostOf } from "../simulation.ts";
+import { baseSimulation, finishedSimulation, halfOf, mostOf, roughPeak } from "../simulation.ts";
 import { StatusLine } from "../status.tsx";
 import { SpreadSwitch, spreadShown, YearChart } from "../year-chart.tsx";
 
@@ -58,11 +58,11 @@ export function Overview({ plan, who, setWho, picked, setPicked }: ViewProps) {
   /** Raised to run a failed simulation again. */
   const [attempt, setAttempt] = createSignal(0);
   /** The curve does not wait for the simulation, its bands appear once this is set. */
-  const [simulated, setSimulated] = createSignal<Simulation | null>(null);
+  const [simulated, setSimulated] = createSignal(finishedSimulation(plan, who));
   const simulation = createMemo(() => {
     attempt();
     const result = baseSimulation(plan, who);
-    result.then(setSimulated, () => {});
+    if (result instanceof Promise) result.then(setSimulated, () => {});
     return result;
   });
 
@@ -81,6 +81,9 @@ export function Overview({ plan, who, setWho, picked, setPicked }: ViewProps) {
     const s = spread();
     return s ? [{ fill: "#B3D3F0", points: s.most, cut: true }, { fill: "#86B6E2", points: s.half }] : [];
   });
+  /** Until the bands are there, the scale leaves room for them. */
+  const expected = untrack(simulated) || !untrack(spreadShown) ? 0 : roughPeak(plan, who, last);
+  const reserve = () => (spreadShown() && !simulated() ? expected : 0);
   const stock = child ? "Depot" : "Verfügbares Vermögen";
   const events = [...M.timelineEvents(plan, who, last, Math.max(...line.map((p) => p.value))), ...(child ? [] : M.statusEvents(result))];
   const alive = () => persons.map((p) => ({ p, age: ageAtYearEnd(p, year()) })).filter(({ p, age }) => p.role === "child" || age <= p.planningAge);
@@ -132,7 +135,7 @@ export function Overview({ plan, who, setWho, picked, setPicked }: ViewProps) {
           </>
         )}
         <YearChart label={`${stock} von ${thousands(line[0]!.value)} Ende ${first} bis ${thousands(line.at(-1)!.value)} Ende ${last}`}
-          line={line} bands={bands()}
+          line={line} bands={bands()} reserve={reserve()}
           year={year()} sign={yearSign(plan, who, row(), undefined, spread()?.half.find((p) => p.year === year()))} events={events} onYear={setPicked} height={HEIGHT} />
         <div class="hero-foot">
           <Legend items={[

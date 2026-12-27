@@ -1,7 +1,8 @@
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import { BLUE, INK, ORANGE, YELLOW } from "./colors.ts";
 import type { Sign } from "./cards.ts";
-import { Chart, chartScales, MARGIN_BOTTOM, MARGIN_LEFT, yearsOf, type ChartProps, type Point } from "./chart.tsx";
+import { Chart, chartScales, MARGIN_BOTTOM, MARGIN_LEFT, topOf, yearsOf, type ChartProps, type Point } from "./chart.tsx";
+import { between, type Frame } from "./glide.ts";
 import type { Milestone } from "./model.ts";
 import { Chevron, createWidth } from "./parts.tsx";
 import { Timeline } from "./timeline.tsx";
@@ -17,6 +18,33 @@ export const SpreadSwitch = () => (
   <label class="spread-switch"><input type="checkbox" checked={spreadShown()} onChange={(e) => setSpreadShown(e.currentTarget.checked)} />Schwankungen zeigen</label>
 );
 
+const GLIDE = 350;
+
+/** Follows the target in small steps, so that curve, bands and scale move together. */
+function createGlide(target: () => Frame): () => Frame {
+  const [shown, setShown] = createSignal(untrack(target));
+  let request = 0;
+  onCleanup(() => cancelAnimationFrame(request));
+  createEffect(target, (to) => {
+    cancelAnimationFrame(request);
+    const from = untrack(shown);
+    if (from === to) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setShown(to);
+      return;
+    }
+    let start: number | null = null;
+    const step = (now: number) => {
+      start ??= now;
+      const share = Math.min(1, (now - start) / GLIDE);
+      setShown(between(from, to, 1 - (1 - share) ** 3));
+      if (share < 1) request = requestAnimationFrame(step);
+    };
+    request = requestAnimationFrame(step);
+  });
+  return shown;
+}
+
 /** The curve picks a year by click or drag. The slider below does the same for keyboards and screen readers. */
 export function YearChart(props: ChartProps & { events: Milestone[]; year: number; sign: Sign; compact?: boolean; onYear: (year: number) => void }) {
   const [width, measure] = createWidth();
@@ -25,7 +53,11 @@ export function YearChart(props: ChartProps & { events: Milestone[]; year: numbe
   const [held, setHeld] = createSignal<number | null>(null);
   const first = () => yearsOf(props)[0];
   const last = () => yearsOf(props)[1];
-  const scales = createMemo(() => chartScales(props, width()));
+  /** Without a variant its curve lies hidden on the line of the plan, so a new one glides away from there. */
+  const target = createMemo((): Frame => ({ top: topOf(props), second: props.variant ?? props.line, bands: props.bands ?? [] }));
+  const shown = createGlide(target);
+  const scale = () => ({ top: shown().top, end: target().top });
+  const scales = createMemo(() => chartScales({ label: "", line: props.line, variant: props.variant, height: props.height, scale: scale() }, width()));
   const within = (year: number) => Math.min(last(), Math.max(first(), year));
 
   const pick = (year: number) => {
@@ -67,12 +99,9 @@ export function YearChart(props: ChartProps & { events: Milestone[]; year: numbe
   };
 
   const path = (points: Point[]) => points.map((p) => `${scales().x(p.year).toFixed(1)} ${scales().y(p.value).toFixed(1)}`).join("L");
-  /** Without a variant it lies hidden on the line of the plan, so a new one glides away from there. */
-  const second = () => props.variant ?? props.line;
-
   /** Only the years that both have. */
-  const between = () => {
-    const [a, b] = [props.line, second()];
+  const area = () => {
+    const [a, b] = [props.line, shown().second];
     const shared = Math.min(a.length, b.length);
     return `M${path(a.slice(0, shared))}L${path(b.slice(0, shared).toReversed())}Z`;
   };
@@ -80,7 +109,7 @@ export function YearChart(props: ChartProps & { events: Milestone[]; year: numbe
   const Marker = (marker: { year: number }) => {
     const dots = () => [
       { point: props.line.find((p) => p.year === marker.year), fill: props.variant ? BLUE : YELLOW },
-      { point: props.variant?.find((p) => p.year === marker.year), fill: ORANGE },
+      { point: props.variant && shown().second.find((p) => p.year === marker.year), fill: ORANGE },
     ];
     const x = () => scales().x(marker.year);
     return (
@@ -103,12 +132,12 @@ export function YearChart(props: ChartProps & { events: Milestone[]; year: numbe
         <button aria-label="Ein Jahr vor" aria-disabled={props.year === last() ? "true" : undefined} onClick={() => step(1)}><Chevron size={16} strokeWidth={2.2} /></button>
       </div>
       <div class="plot" ref={measure}>
-        <Chart label={props.label} line={props.line} bands={props.bands} variant={props.variant} height={props.height} />
+        <Chart label={props.label} line={props.line} bands={shown().bands} variant={props.variant} scale={scale()} height={props.height} />
         <Show when={width() > 0}>
           <svg aria-hidden="true" width={width()} height={props.height}>
             <g class="variant-curve" opacity={props.variant ? "1" : "0"}>
-              <path d={between()} fill={ORANGE} opacity={props.bands?.length ? "0" : "0.14"} />
-              <path d={`M${path(second())}`} fill="none" stroke={ORANGE} stroke-width="3.5" stroke-dasharray="9 5" />
+              <path d={area()} fill={ORANGE} opacity={props.bands?.length ? "0" : "0.14"} />
+              <path d={`M${path(shown().second)}`} fill="none" stroke={ORANGE} stroke-width="3.5" stroke-dasharray="9 5" />
             </g>
             <Show when={preview() !== null && preview() !== props.year}>
               <g opacity="0.35"><Marker year={preview()!} /></g>

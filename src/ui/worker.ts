@@ -1,5 +1,11 @@
 import type { View } from "../engine/index.ts";
-import { runSimulation } from "../engine/montecarlo.ts";
+import { simulateRuns, type RunRange } from "../engine/montecarlo.ts";
 import type { Plan } from "../schema.ts";
 
-self.onmessage = ({ data }: MessageEvent<{ plan: Plan; view: View }>) => self.postMessage(runSimulation(data.plan, data.view));
+export interface Task {
+  plan: Plan;
+  views: View[];
+  range: { seed: number; from: number; to: number };
+}
+
+self.onmessage = ({ data }: MessageEvent<Task>) => self.postMessage(simulateRuns(data.plan, data.views, data.range) satisfies RunRange[]);
