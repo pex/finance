@@ -22,17 +22,45 @@ export function solidarity(tax: NominalEuro, threshold: NominalEuro): NominalEur
   return Math.max(0, Math.min(tax * 0.055, (tax - threshold) * 0.119));
 }
 
-/** Income tax and solidarity surcharge, with income splitting (Splittingverfahren) for two incomes. */
-export function assessedTax(incomes: readonly NominalEuro[], v: TaxValues, index = 1): NominalEuro {
-  const n = incomes.length;
-  const sum = incomes.reduce((a, b) => a + b, 0);
-  const tax = n * incomeTax(sum / n, v, index);
-  return tax + solidarity(tax, n * v.solidarityThreshold * index);
+/** What the assessment considers besides the incomes. */
+export interface TaxRelief {
+  /** One entry per child, the oldest first. Amounts per parent and year. */
+  children: readonly { allowance: NominalEuro; benefit: NominalEuro }[];
+  /** Tax credits (Steuerermäßigungen) of everybody assessed together. */
+  credits: NominalEuro;
 }
 
-/** Divides a joint tax in proportion to the individual taxes. */
-export function jointTaxShares(incomes: readonly NominalEuro[], v: TaxValues, index = 1): NominalEuro[] {
-  const joint = assessedTax(incomes, v, index);
+const NO_RELIEF: TaxRelief = { children: [], credits: 0 };
+
+/**
+ * Income tax and solidarity surcharge, with income splitting (Splittingverfahren) for two incomes.
+ *
+ * Günstigerprüfung (§ 31 EStG): a child's allowance counts if it saves more than the Kindergeld, which is then added to
+ * the tax (§ 2 Abs. 6 EStG). Checked child by child from the oldest (BFH III R 86/07). The solidarity surcharge always
+ * considers the allowances (§ 3 Abs. 2 SolZG).
+ */
+export function assessedTax(incomes: readonly NominalEuro[], v: TaxValues, index = 1, relief = NO_RELIEF): NominalEuro {
+  const n = incomes.length;
+  const average = incomes.reduce((a, b) => a + b, 0) / n;
+  const taxAfter = (allowances: NominalEuro) => n * incomeTax(average - allowances, v, index);
+  let deducted = 0;
+  let tax = taxAfter(0);
+  let benefits = 0;
+  for (const child of relief.children) {
+    const reduced = taxAfter(deducted + child.allowance);
+    if (tax - reduced <= n * child.benefit) continue;
+    deducted += child.allowance;
+    tax = reduced;
+    benefits += n * child.benefit;
+  }
+  const allAllowances = relief.children.reduce((s, c) => s + c.allowance, 0);
+  const solidarityBase = Math.max(0, taxAfter(allAllowances) - relief.credits);
+  return Math.max(0, tax + benefits - relief.credits) + solidarity(solidarityBase, n * v.solidarityThreshold * index);
+}
+
+/** Divides a joint tax in proportion to the individual taxes before any relief. */
+export function jointTaxShares(incomes: readonly NominalEuro[], v: TaxValues, index = 1, relief = NO_RELIEF): NominalEuro[] {
+  const joint = assessedTax(incomes, v, index, relief);
   const single = incomes.map((x) => assessedTax([x], v, index));
   const total = single.reduce((a, b) => a + b, 0);
   return single.map((t) => (total > 0 ? (joint * t) / total : 0));

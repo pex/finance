@@ -3,7 +3,7 @@ import { DEFAULT_VOLATILITY } from "../engine/returns/random.ts";
 import { resolveMoment } from "../engine/time.ts";
 import { EXPENSE_CATEGORIES, VOLATILITY_ASSUMPTIONS, type Moment, type Plan, type Position, type Shares } from "../schema.ts";
 import { day, euro, month, pct } from "./format.ts";
-import { assumptionLabel, CATEGORY_LABELS, RULE_LABELS } from "./labels.ts";
+import { assumptionLabel, CATEGORY_LABELS, RULE_LABELS, TAX_RELIEF_LABELS } from "./labels.ts";
 import * as M from "./model.ts";
 
 /** What deserves a second look: a value is missing, estimated or older than a year. */
@@ -262,6 +262,13 @@ export function categories(plan: Plan, who: string): Category[] {
             ...(insured.length && !single
               ? [line("Veranlagung", marriage?.type === "marriage" ? `Heirat ${marriage.year} eingeplant` : "bestimmt Steuertarif und Freibeträge beim Erben", household.maritalStatus === "married" ? "verheiratet" : "unverheiratet")]
               : []),
+            ...insured.flatMap((p) =>
+              p.taxRelief.map((x) =>
+                line(x.name, join(TAX_RELIEF_LABELS[x.type], p.name, x.end && `bis ${moment(x.end)}`, x.note), `${euro(x.annualAmount)} im Jahr`, marksOf(x.name, x.note), x.id))),
+            ...plan.persons.flatMap((p) =>
+              p.role === "child" && (insured.length > 0 || p.id === who)
+                ? [line(`Kindergeld oder Kinderfreibetrag ${p.name}`, "je nachdem, was günstiger ist", `bis ${p.childBenefitUntilAge.toLocaleString("de-DE")} Jahre`)]
+                : []),
             ...assumed((id) => isTax(id) && id !== "statutory-health-rate-change"),
           ],
         },

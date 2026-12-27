@@ -7,7 +7,8 @@ const lines = (who = "all", plan = example()) => categories(plan, who).flatMap((
 it("shows every assumption, position and cashflow exactly once", () => {
   const plan = example();
   const ids = lines().flatMap((l) => l.id ?? []);
-  const expected = [...plan.persons, ...plan.assumptions, ...plan.positions, ...plan.cashflows].map((x) => x.id);
+  const relief = plan.persons.flatMap((p) => (p.role === "adult" ? p.taxRelief : []));
+  const expected = [...plan.persons, ...relief, ...plan.assumptions, ...plan.positions, ...plan.cashflows].map((x) => x.id);
   expect(ids.sort()).toEqual(expected.sort());
 });
 

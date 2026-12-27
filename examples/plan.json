@@ -47,7 +47,15 @@
           "fromAge": 67,
           "monthlyAmount": 100
         }
-      }
+      },
+      "taxRelief": [
+        {
+          "id": "commute-kim",
+          "name": "Fahrten zur Arbeit",
+          "type": "workExpenses",
+          "annualAmount": 2100
+        }
+      ]
     },
     {
       "id": "robin",
@@ -59,19 +67,36 @@
       "healthInsurance": {
         "type": "statutory",
         "retirementStatus": "mandatory"
-      }
+      },
+      "taxRelief": [
+        {
+          "id": "daycare-juno",
+          "name": "Kita Juno, 80 %",
+          "type": "specialExpenses",
+          "annualAmount": 1200,
+          "end": "2029-08"
+        },
+        {
+          "id": "craftsmen",
+          "name": "Handwerker und Haushaltshilfe",
+          "type": "taxCredit",
+          "annualAmount": 300
+        }
+      ]
     },
     {
       "id": "mika",
       "name": "Mika",
       "role": "child",
-      "birthMonth": "2017-02"
+      "birthMonth": "2017-02",
+      "childBenefitUntilAge": 23
     },
     {
       "id": "juno",
       "name": "Juno",
       "role": "child",
-      "birthMonth": "2022-11"
+      "birthMonth": "2022-11",
+      "childBenefitUntilAge": 23
     }
   ],
   "assumptions": [

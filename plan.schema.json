@@ -272,6 +272,76 @@
                 "type": "number",
                 "minimum": 0
               },
+              "taxRelief": {
+                "default": [],
+                "description": "Further deductions and tax credits",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]*$"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "workExpenses",
+                        "specialExpenses",
+                        "taxCredit"
+                      ],
+                      "description": "workExpenses: Werbungskosten, count instead of the lump sum if higher, only while employed. specialExpenses: Sonderausgaben besides pension and health contributions, as far as they are deductible. taxCredit: taken off the tax itself, e.g. §§ 34g, 35a EStG"
+                    },
+                    "annualAmount": {
+                      "type": "number",
+                      "minimum": 0,
+                      "description": "In today's euros, grows with inflation"
+                    },
+                    "end": {
+                      "description": "First month in which the amount no longer applies",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "person": {
+                              "type": "string",
+                              "pattern": "^[a-z][a-z0-9-]*$"
+                            },
+                            "age": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 120
+                            }
+                          },
+                          "required": [
+                            "person",
+                            "age"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "note": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "type",
+                    "annualAmount"
+                  ],
+                  "additionalProperties": false
+                }
+              },
               "note": {
                 "type": "string"
               }
@@ -305,6 +375,13 @@
               "birthMonth": {
                 "type": "string",
                 "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+              },
+              "childBenefitUntilAge": {
+                "default": 23,
+                "description": "Kindergeld entitlement ends at this age, and the child tax allowance with it. By law 18, up to 25 in education",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 120
               },
               "note": {
                 "type": "string"

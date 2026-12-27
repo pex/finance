@@ -86,6 +86,23 @@ const healthInsurance = z.discriminatedUnion("type", [
   }),
 ]);
 
+export const TAX_RELIEF_TYPES = ["workExpenses", "specialExpenses", "taxCredit"] as const;
+
+const taxRelief = z.strictObject({
+  id,
+  name: z.string().min(1),
+  type: z
+    .enum(TAX_RELIEF_TYPES)
+    .describe(
+      "workExpenses: Werbungskosten, count instead of the lump sum if higher, only while employed. " +
+        "specialExpenses: Sonderausgaben besides pension and health contributions, as far as they are deductible. " +
+        "taxCredit: taken off the tax itself, e.g. §§ 34g, 35a EStG",
+    ),
+  annualAmount: positiveEuro.describe("In today's euros, grows with inflation"),
+  end: moment.optional().describe("First month in which the amount no longer applies"),
+  note: z.string().optional(),
+});
+
 const adult = z.strictObject({
   id,
   name: z.string().min(1),
@@ -95,6 +112,7 @@ const adult = z.strictObject({
   planningAge: z.int().min(60).max(120).describe("Life span covered by the projection"),
   healthInsurance,
   knownMonthlyNet: positiveEuro.optional().describe("Actual net salary, only used as a cross-check"),
+  taxRelief: z.array(taxRelief).default([]).describe("Further deductions and tax credits"),
   note: z.string().optional(),
 });
 
@@ -103,6 +121,12 @@ const child = z.strictObject({
   name: z.string().min(1),
   role: z.literal("child"),
   birthMonth: isoMonth,
+  childBenefitUntilAge: z
+    .number()
+    .min(0)
+    .max(120)
+    .default(23)
+    .describe("Kindergeld entitlement ends at this age, and the child tax allowance with it. By law 18, up to 25 in education"),
   note: z.string().optional(),
 });
 
@@ -393,6 +417,17 @@ export const planSchema = planShape.superRefine((plan, ctx) => {
   plan.assumptions.forEach((a, i) => {
     if ((VOLATILITY_ASSUMPTIONS as readonly string[]).includes(a.id) && (a.value < 0 || a.value > 1))
       issue(["assumptions", i, "value"], "Eine Schwankung liegt zwischen 0 und 1");
+  });
+
+  plan.persons.forEach((p, i) => {
+    if (p.role !== "adult") return;
+    const seen = new Set<string>();
+    p.taxRelief.forEach((x, j) => {
+      if (seen.has(x.id)) issue(["persons", i, "taxRelief", j, "id"], `Die id "${x.id}" kommt doppelt vor`);
+      seen.add(x.id);
+      if (x.end && typeof x.end === "object" && !personIds.has(x.end.person))
+        issue(["persons", i, "taxRelief", j, "end"], `Unbekannte Person "${x.end.person}"`);
+    });
   });
 
   type Shares = z.infer<typeof shares>;
