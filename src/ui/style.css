@@ -117,7 +117,8 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; background: var(--sky
 .compare h2 { font-size: 28px; line-height: 1.15; font-weight: 700; color: var(--ink); letter-spacing: -0.02em; text-wrap: balance; }
 .compare p { margin: 6px 0 20px; }
 .compare table { margin-top: 24px; }
-.compare tbody th { font-weight: 400; white-space: normal; }
+.compare tbody th { font-weight: 400; white-space: normal; width: 32%; }
+.compare td { white-space: normal; text-wrap: balance; }
 .compare td:last-child { font-weight: 700; }
 .compare .base { color: var(--blue); font-weight: 600; }
 .compare .variant { color: #a63f0c; font-weight: 600; }
@@ -155,5 +156,4 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; background: var(--sky
   .card { padding: 20px; }
   .lines dd { font-size: 17px; white-space: normal; max-width: 45%; }
   th, td { padding: 9px 3px; font-size: 15px; }
-  .compare td { white-space: normal; }
 }

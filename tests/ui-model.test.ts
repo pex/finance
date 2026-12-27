@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
-import { applyScenario, isStale, mergeScenario, milestones, planDeviation, project, slug, toggleScenario } from "../src/ui/model.ts";
+import { applyScenario, isStale, mergeScenario, milestones, planDeviation, project, reachSentence, reachText, slug, toggleScenario } from "../src/ui/model.ts";
 import { planSchema } from "../src/schema.ts";
-import { example } from "./helpers.ts";
+import { example, flatPlan } from "./helpers.ts";
 
 it("replaces conflicting templates and combines the rest", () => {
   const plan = example();
@@ -45,4 +45,17 @@ it("lists events in order and detects outdated assumptions", () => {
   expect(years).toEqual(years.toSorted((a, b) => a - b));
   expect(isStale("2025-12-01", new Date("2026-12-27"))).toBe(true);
   expect(isStale("2026-01-01", new Date("2026-12-27"))).toBe(false);
+});
+
+it("says by age how long the money lasts", () => {
+  const plan = flatPlan({ b: { birthMonth: "1985-01" } });
+  const metrics = (lastsUntil: number | null) => ({ assetsAtRetirement: null, monthlyGap: null, retirementYear: null, lastsUntil, endYear: 2065, leanest: null });
+  const sentence = (who: string, lastsUntil: number | null) => reachSentence(plan, who, metrics(lastsUntil), "Das Geld reicht");
+  expect(sentence("all", 2050)).toBe("Das Geld reicht, bis A 70 und B 65 ist (2050)");
+  expect(sentence("b", 2050)).toBe("Das Geld reicht bis zum Alter von 65 (2050)");
+  // A reaches the planning age in 2060, only B is left afterwards.
+  expect(sentence("all", 2062)).toBe("Das Geld reicht, bis B 77 ist (2062)");
+  expect(sentence("all", null)).toBe("Das Geld reicht mindestens, bis A 80 und B 80 ist (2065)");
+  expect(sentence("all", 2026)).toBe("Das Geld reicht schon 2027 nicht");
+  expect(reachText(plan, "all", metrics(null))).toBe("mindestens bis A 80 und B 80 ist (2065)");
 });
