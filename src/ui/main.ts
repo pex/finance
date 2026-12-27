@@ -2,7 +2,7 @@ import "@fontsource-variable/dm-sans/standard.css";
 import "./style.css";
 import type { Plan } from "../schema.ts";
 import { h, svg } from "./dom.ts";
-import { assumptionsView } from "./views/assumptions.ts";
+import { assumptionsView, revealTarget } from "./views/assumptions.ts";
 import { overviewView } from "./views/overview.ts";
 import { scenariosView } from "./views/scenarios.ts";
 import { startView } from "./views/start.ts";
@@ -84,6 +84,6 @@ function render(): void {
 
 window.addEventListener("hashchange", () => {
   render();
-  window.scrollTo(0, 0);
+  if (!revealTarget()) window.scrollTo(0, 0);
 });
 render();

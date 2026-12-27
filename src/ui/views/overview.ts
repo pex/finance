@@ -3,7 +3,10 @@ import { ageAtYearEnd } from "../../engine/time.ts";
 import type { Simulation } from "../../engine/montecarlo.ts";
 import { chart } from "../chart.ts";
 import { h, svg } from "../dom.ts";
+import { moneyFlows } from "../flows.ts";
 import { day, euro, pct, thousands } from "../format.ts";
+import { SURPLUS_LABELS } from "../labels.ts";
+import { sankey } from "../sankey.ts";
 import { baseSimulation } from "../simulation.ts";
 import * as M from "../model.ts";
 
@@ -98,10 +101,17 @@ export function overviewView({ plan, who }: Context): Node[] {
   const amountLabel = h("div", { class: "soft" });
   const happening = h("div", { class: "happening" });
   const family = h("ul", { class: "family", "aria-label": "Alter in diesem Jahr" });
-  const slider = h("input", {
+  const yearSlider = () => h("input", {
     type: "range", class: "years", min: first, max: last, step: 1, "aria-label": "Jahr wählen",
     oninput: (e: Event) => show(Number((e.target as HTMLInputElement).value)),
   });
+  const slider = yearSlider();
+  // The money flows sit further down, so they get a second slider for the same year.
+  const flowSlider = yearSlider();
+  const flowTitle = h("h2", { class: "strong" });
+  const flowText = h("p", { class: "soft" });
+  const flowChart = sankey();
+  const retired = result.retirementYear !== null && result.retirementYear > first ? result.retirementYear : null;
   const jumps = M.milestones(plan, who, last).map((m) => ({ ...m, button: h("button", { class: "jump", onclick: () => show(m.year, m.name) }, m.name) }));
   const cards = h("div", { class: "cards" });
 
@@ -124,8 +134,21 @@ export function overviewView({ plan, who }: Context): Node[] {
   function show(next: number, jump?: string): void {
     year = next;
     const row = rows.find((r) => r.year === year)!;
-    slider.value = String(year);
-    slider.setAttribute("aria-valuetext", `${year}, ${thousands(value(row))}`);
+    for (const s of [slider, flowSlider]) {
+      s.value = String(year);
+      s.setAttribute("aria-valuetext", `${year}, ${thousands(value(row))}`);
+    }
+    if (!child) {
+      const drawn = (row.withdrawals + row.withdrawalTax) / 12;
+      flowTitle.textContent = `Wohin fließt das Geld ${year}?`;
+      flowText.textContent = [
+        "Im Monat, in heutigen Euro.",
+        drawn >= 1 && `${euro(drawn)} davon kommen aus dem Vermögen.`,
+        row.shortfall >= 12 && `${euro(row.shortfall / 12)} fehlen.`,
+        "Ein Klick auf einen Posten zeigt die Annahmen dahinter.",
+      ].filter(Boolean).join(" ");
+      flowChart.update(moneyFlows(row, plan.household.surplusTo));
+    }
     curve.update({ year, value: value(row) });
     amountLabel.textContent = `${child ? "Depot" : "Verfügbares Vermögen"} Ende ${year}`;
     amount.textContent = thousands(value(row));
@@ -171,13 +194,17 @@ export function overviewView({ plan, who }: Context): Node[] {
     const uses = row.expenses + row.debtService + tax + row.pensionContributions;
     if (year < (result.retirementYear ?? Infinity)) {
       const income = row.employment + row.otherIncome + row.statutoryPension + row.privatePension + row.disabilityBenefit;
+      const rest = income - uses - row.savings;
       return card(who === "all" ? "So verteilt sich euer Einkommen" : `So verteilt sich das Einkommen von ${name}`, sumLine(m(income), "im Monat vor Steuern"), [
         { name: "Alltag", value: m(row.expenses), color: LIGHT },
         { name: "Kreditraten", value: m(row.debtService), color: RED },
         { name: "Steuern und Versicherung", value: m(tax), color: "#8494A7" },
         { name: "Rentenverträge", value: m(row.pensionContributions), color: GREEN },
-        { name: income >= uses ? "Sparen und Überschuss" : "Aus Vermögen", value: m(Math.abs(income - uses)), color: income >= uses ? BLUE : YELLOW },
-      ]);
+        { name: "Sparen für die Kinder", value: m(row.childSavings), color: "#8E7CC3" },
+        { name: "Eigenes Sparen", value: m(row.savings - row.childSavings), color: BLUE },
+        rest >= 0 ? { name: SURPLUS_LABELS[plan.household.surplusTo], value: m(rest), color: "#17263A" } : { name: "Aus Vermögen", value: m(-rest), color: YELLOW },
+      ], euro, row.plannedSavings - row.savings >= 12 && h("p", { class: "muted small" },
+        `Im Plan stehen ${euro(m(row.plannedSavings))} Sparraten. Jede Person spart aber nur, was nach ihren eigenen Ausgaben übrig bleibt.`));
     }
     return card(who === "all" ? "So wird euer Bedarf gedeckt" : `So wird der Bedarf von ${name} gedeckt`, sumLine(m(uses), "im Monat"), [
       { name: "Gesetzliche Rente", value: m(row.statutoryPension), color: BLUE },
@@ -297,6 +324,12 @@ export function overviewView({ plan, who }: Context): Node[] {
           h("span", {}, h("i", { class: "band" }), `${pct(equity - BAND)} bis ${pct(equity + BAND)}`))),
     ),
     cards,
+    ...(child ? [] : [h("section", { class: "card flows" },
+      flowTitle, flowText,
+      h("div", { class: "jumps", role: "group", "aria-label": "Jahr wählen" },
+        h("button", { class: "jump", onclick: () => show(first) }, "Heute"),
+        retired !== null && h("button", { class: "jump", onclick: () => show(retired) }, "Im Ruhestand")),
+      flowSlider, flowChart.element)]),
     safety,
     ...(inheritance ? [h("p", { class: "note blue" }, inheritance)] : []),
     ...(status.childElementCount ? [status] : []),

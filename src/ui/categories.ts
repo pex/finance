@@ -19,6 +19,8 @@ export interface Line {
 }
 
 export interface Group {
+  /** Target for links from other views. */
+  id: string;
   title: string;
   lines: Line[];
 }
@@ -98,7 +100,7 @@ export function categories(plan: Plan, who: string): Category[] {
   const salaries = incomes.filter((c) => c.category === "employment");
   const otherIncomes = incomes.filter((c) => c.category !== "employment");
   const expenses = cashflows.filter((c) => c.direction === "expense");
-  const byCategory = EXPENSE_CATEGORIES.map((id) => ({ title: CATEGORY_LABELS[id], list: expenses.filter((c) => c.category === id) })).filter((x) => x.list.length > 0);
+  const byCategory = EXPENSE_CATEGORIES.map((id) => ({ id: `expenses-${id}`, title: CATEGORY_LABELS[id], list: expenses.filter((c) => c.category === id) })).filter((x) => x.list.length > 0);
   const oneOffs = (direction: "income" | "expense") =>
     plan.events.flatMap((e) =>
       e.type === "oneOff" && e.direction === direction && concerns(e.split ?? fallback)
@@ -147,11 +149,11 @@ export function categories(plan: Plan, who: string): Category[] {
         ...(kinds("statutoryPension") ? [{ name: "Gesetzliche Rente im Monat", value: euro(total((p) => (p.kind === "statutoryPension" ? p.expectedMonthlyAmount : 0))) }] : []),
       ],
       groups: [
-        { title: "Gehalt im Monat, brutto", lines: salaries.map(cashflowLine) },
-        { title: "Weitere Einnahmen im Monat", lines: otherIncomes.map(cashflowLine) },
-        { title: "Einmalige Einnahmen", lines: oneOffs("income") },
-        { title: "Gesetzliche Rente", lines: positionLines("statutoryPension") },
-        { title: "Personen", lines: personLines },
+        { id: "salary", title: "Gehalt im Monat, brutto", lines: salaries.map(cashflowLine) },
+        { id: "other-income", title: "Weitere Einnahmen im Monat", lines: otherIncomes.map(cashflowLine) },
+        { id: "one-off-income", title: "Einmalige Einnahmen", lines: oneOffs("income") },
+        { id: "statutory-pension", title: "Gesetzliche Rente", lines: positionLines("statutoryPension") },
+        { id: "persons", title: "Personen", lines: personLines },
       ],
     },
     {
@@ -163,9 +165,10 @@ export function categories(plan: Plan, who: string): Category[] {
           .map((x) => ({ name: x.name, value: euro(x.amount) })),
       ],
       groups: [
-        ...byCategory.map((x) => ({ title: `${x.title}, im Monat`, lines: x.list.map(cashflowLine) })),
-        { title: "Einmalige Ausgaben", lines: oneOffs("expense") },
+        ...byCategory.map((x) => ({ id: x.id, title: `${x.title}, im Monat`, lines: x.list.map(cashflowLine) })),
+        { id: "one-off-expenses", title: "Einmalige Ausgaben", lines: oneOffs("expense") },
         {
+          id: "rules",
           title: "Regeln im Haushalt",
           lines: ifHousehold(
             line("Aufteilung ohne eigene Angabe", "gilt für alle Posten ohne eigenen Schlüssel", split(fallback)),
@@ -186,10 +189,11 @@ export function categories(plan: Plan, who: string): Category[] {
         ...(kinds("loan") ? [{ name: "Schulden", value: euro(-total((p) => (p.kind === "loan" ? p.balance + p.accruedInterest : 0))) }] : []),
       ],
       groups: [
-        { title: "Konten und Depots", lines: positionLines("account", "depot") },
-        { title: "Immobilie und Firma", lines: positionLines("property", "business") },
-        { title: "Schulden", lines: positionLines("loan") },
+        { id: "accounts", title: "Konten und Depots", lines: positionLines("account", "depot") },
+        { id: "property", title: "Immobilie und Firma", lines: positionLines("property", "business") },
+        { id: "loans", title: "Schulden", lines: positionLines("loan") },
         {
+          id: "withdrawal",
           title: "Überschüsse und Entnahme",
           lines: ifHousehold(
             line("Überschüsse", "was nach Ausgaben und Sparraten übrig bleibt", household.surplusTo === "account" ? "aufs Konto" : "ins Depot"),
@@ -210,16 +214,17 @@ export function categories(plan: Plan, who: string): Category[] {
         { name: "Guthaben", value: euro(total((p) => (p.kind === "pensionContract" ? p.value : 0))) },
         { name: "Beitrag im Monat", value: euro(total((p) => (p.kind === "pensionContract" ? p.monthlyContribution : 0))) },
       ],
-      groups: [{ title: "Verträge", lines: positionLines("pensionContract") }],
+      groups: [{ id: "contracts", title: "Verträge", lines: positionLines("pensionContract") }],
     },
     {
       id: "market",
       title: "Markt",
       facts: [valueOf("inflation"), valueOf("return-equity"), valueOf("wage-growth")],
       groups: [
-        { title: "Renditen", lines: assumed((id) => id.startsWith("return-")) },
-        { title: "Preise, Gehälter und Renten", lines: assumed((id) => !id.startsWith("return-") && !isTax(id) && !isVolatility(id)) },
+        { id: "returns", title: "Renditen", lines: assumed((id) => id.startsWith("return-")) },
+        { id: "growth", title: "Preise, Gehälter und Renten", lines: assumed((id) => !id.startsWith("return-") && !isTax(id) && !isVolatility(id)) },
         {
+          id: "volatility",
           title: "Übliche Schwankung im Jahr, nur für die Simulation",
           lines: [
             ...VOLATILITY_ASSUMPTIONS.flatMap((id) => {
@@ -240,6 +245,7 @@ export function categories(plan: Plan, who: string): Category[] {
       })),
       groups: [
         {
+          id: "health",
           title: "Krankenversicherung",
           lines: [
             ...insured.map(({ name, healthInsurance: x }) =>
@@ -250,6 +256,7 @@ export function categories(plan: Plan, who: string): Category[] {
           ],
         },
         {
+          id: "taxes",
           title: "Steuern",
           lines: [
             ...(insured.length && !single

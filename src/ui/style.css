@@ -106,6 +106,21 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; background: var(--sky
 .years-table table { margin-bottom: 16px; }
 .years-table td:last-child { font-weight: 600; }
 
+.flows .years { width: 100%; margin: 0 0 12px; }
+.flows .jumps { margin-top: 4px; }
+.sankey svg { display: block; width: 100%; overflow: visible; font-size: 15px; }
+.sankey svg text { fill: var(--ink); }
+.sankey svg tspan { font-weight: 700; }
+.sankey .stream { opacity: 0.32; }
+.sankey a { text-decoration: none; color: inherit; font-weight: inherit; }
+.sankey a:hover .stream, .sankey a:focus-visible .stream { opacity: 0.6; }
+.sankey a:hover text { text-decoration: underline; }
+.sankey h3 { display: flex; justify-content: space-between; margin: 20px 0 4px; font-size: 17px; color: var(--ink); }
+.sankey .single { margin-top: 20px; font-weight: 600; }
+.sankey .flow-row { display: block; padding: 7px 0; }
+.sankey .flow-row > span { display: flex; justify-content: space-between; gap: 12px; }
+.sankey .flow-row i { display: block; height: 10px; min-width: 2px; border-radius: 3px; margin-top: 3px; }
+
 /* Scenarios */
 .hero:not(.first-tab) h1 { font-size: 32px; }
 .hero.first-tab { border-top-left-radius: 24px; }
@@ -154,6 +169,7 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; background: var(--sky
 .category-body { columns: 2 400px; column-gap: 48px; margin: 0 24px; padding: 20px 0 4px; border-top: 1px solid var(--line); }
 .category-body section { break-inside: avoid; padding-bottom: 20px; }
 h3 { margin: 0; font-size: 16px; font-weight: 600; color: var(--blue); }
+.category-body section.target { background: #fff8e0; box-shadow: 0 -10px 0 10px #fff8e0; border-radius: 4px; outline: none; }
 .tag { display: inline-block; padding: 1px 10px; border-radius: 12px; font-size: 14px; font-weight: 600; white-space: nowrap; background: #fff0c4; color: #5f4300; }
 .tag.missing { background: #fbdcd0; color: #7d2a0d; }
 .card .lines { gap: 0; }

@@ -30,6 +30,7 @@ Every push to `main` is checked and then deployed to GitHub Pages (`.github/work
 ## How it calculates
 - One step per year and person, loans monthly. Pensions and contracts start in the exact month.
 - Payments happen at mid-year. Withdrawals come from accounts first, then from depots.
+- Each person saves only what is left after their own expenses, up to the contributions in the plan.
 - In the household view, one person steps in when the other runs out of money (`household.mutualSupport`), and the
   survivor inherits. Neither happens in the view of a single person.
 
