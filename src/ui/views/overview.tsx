@@ -8,7 +8,7 @@ import { moneyFlows } from "../flows.ts";
 import { day, euro, pct, thousands } from "../format.ts";
 import type { ViewProps } from "../main.tsx";
 import * as M from "../model.ts";
-import { Legend, Waiting } from "../parts.tsx";
+import { Legend, SimulationFailed, Waiting } from "../parts.tsx";
 import { Sankey } from "../sankey.tsx";
 import { baseSimulation } from "../simulation.ts";
 import { StatusLine } from "../status.tsx";
@@ -16,19 +16,20 @@ import { StatusLine } from "../status.tsx";
 const BAND = 0.015;
 const FACES = ["#FFFFFF", "#FFD98A", "#FFC3AB", "#C6E8D3", "#D9D2F5"];
 
-const Card = ({ data }: { data: CardData }) => {
-  const shown = data.parts.filter((p) => Math.abs(p.value) >= 1);
-  const bar = shown.filter((p) => p.value > 0);
-  const total = bar.reduce((s, p) => s + p.value, 0);
+/** The parts are keyed by name, so their bars glide to the new size when the year changes. */
+const Card = (props: { data: CardData }) => {
+  const shown = createMemo(() => props.data.parts.filter((p) => Math.abs(p.value) >= 1));
+  const bar = () => shown().filter((p) => p.value > 0);
+  const total = () => bar().reduce((s, p) => s + p.value, 0);
   return (
     <section class="card">
-      <h2>{data.title}</h2>
-      <div class="big">{data.amount}{data.unit && <> <span class="unit">{data.unit}</span></>}</div>
-      <Show when={!data.separate && shown.length > 1}>
-        <div class="bar" aria-hidden="true"><For each={bar}>{(p) => <div style={{ width: `${(p.value / total) * 100}%`, background: p.color }} />}</For></div>
+      <h2>{props.data.title}</h2>
+      <div class="big">{props.data.amount}{props.data.unit && <> <span class="unit">{props.data.unit}</span></>}</div>
+      <Show when={!props.data.separate && shown().length > 1}>
+        <div class="bar" aria-hidden="true"><For each={bar()} keyed={(p) => p.name}>{(p) => <div style={{ width: `${(p().value / total()) * 100}%`, background: p().color }} />}</For></div>
       </Show>
-      <dl><For each={shown}>{(p) => <div><span class="swatch" style={{ background: p.color }} aria-hidden="true" /><dt>{p.name}</dt><dd>{data.format(p.value)}</dd></div>}</For></dl>
-      <For each={data.notes}>{(n) => <p class="muted small">{n}</p>}</For>
+      <dl><For each={shown()} keyed={(p) => p.name}>{(p) => <div><span class="swatch" style={{ background: p().color }} aria-hidden="true" /><dt>{p().name}</dt><dd>{props.data.format(p().value)}</dd></div>}</For></dl>
+      <For each={props.data.notes}>{(n) => <p class="muted small">{n}</p>}</For>
     </section>
   );
 };
@@ -62,7 +63,9 @@ export function Overview({ plan, who, setWho }: ViewProps) {
   const adults = M.adultsOf(plan).filter((p) => who === "all" || p.id === who);
   const persons = plan.persons.filter((p) => who === "all" || p.id === who);
   const grown = child ? M.childAt18(plan, who) : null;
-  const simulation = createMemo(() => baseSimulation(plan, who));
+  /** Raised to run a failed simulation again. */
+  const [attempt, setAttempt] = createSignal(0);
+  const simulation = createMemo(() => (attempt(), baseSimulation(plan, who)));
 
   // --- The selected year ---------------------------------------------------------------
   const start = child ? grown?.year ?? first : Math.min(last, Math.max(first, result.retirementYear ?? first));
@@ -139,7 +142,7 @@ export function Overview({ plan, who, setWho }: ViewProps) {
             <div class="happening">{events.filter((e) => e.year === year()).map((e) => e.name).join(", ")}</div>
           </div>
           <ul class="family" aria-label="Alter in diesem Jahr">
-            <For each={alive()}>{({ p, age }) => <Face name={p.name} age={age} color={FACES[plan.persons.indexOf(p) % FACES.length]!} />}</For>
+            <For each={alive()} keyed={(x) => x.p.id}>{(x) => <Face name={x().p.name} age={x().age} color={FACES[plan.persons.indexOf(x().p) % FACES.length]!} />}</For>
           </ul>
         </div>
         <Chart label={`${stock} von ${thousands(line[0]!.value)} Ende ${first} bis ${thousands(line.at(-1)!.value)} Ende ${last}`}
@@ -155,8 +158,8 @@ export function Overview({ plan, who, setWho }: ViewProps) {
       </section>
 
       <div class="cards">
-        <For each={child ? childCards(plan, who, row()) : [wealthCard(plan, who, row()), monthCard(plan, who, row(), year() >= (result.retirementYear ?? Infinity))]}>
-          {(data) => <Card data={data} />}
+        <For each={child ? childCards(plan, who, row()) : [wealthCard(plan, who, row()), monthCard(plan, who, row(), year() >= (result.retirementYear ?? Infinity))]} keyed={false}>
+          {(data) => <Card data={data()} />}
         </For>
         <Show when={!child}>
           <section class="card">
@@ -192,7 +195,8 @@ export function Overview({ plan, who, setWho }: ViewProps) {
       <section class="card safety" aria-live="polite">
         <Waiting
           fallback={<><SafetyTitle child={child} /><p class="muted">Rechnet zufällige Verläufe durch …</p></>}
-          failed={<><SafetyTitle child={child} /><p>Die Simulation ließ sich nicht berechnen.</p></>}>
+          on={attempt()}
+          failed={<><SafetyTitle child={child} /><SimulationFailed retry={() => setAttempt((n) => n + 1)} /></>}>
           <Safety plan={plan} who={who} simulation={simulation()} horizon={horizon} grownIn={grown?.year} />
         </Waiting>
       </section>

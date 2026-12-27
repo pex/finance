@@ -6,7 +6,7 @@ import { euro, pct, thousands } from "../format.ts";
 import { RULE_LABELS } from "../labels.ts";
 import type { ViewProps } from "../main.tsx";
 import * as M from "../model.ts";
-import { Waiting } from "../parts.tsx";
+import { SimulationFailed, Waiting } from "../parts.tsx";
 import { baseSimulation, simulateInWorker } from "../simulation.ts";
 import { StatusLegend, StatusTag } from "../status.tsx";
 
@@ -80,6 +80,8 @@ export function Scenarios({ plan, who, replacePlan }: ViewProps) {
 
   // --- State ---------------------------------------------------------------------------
   const [choice, setChoice] = createSignal(NOTHING);
+  /** Raised to run a failed simulation again. */
+  const [attempt, setAttempt] = createSignal(0);
   const [message, setMessage] = createSignal("Speichern lädt eine neue Plandatei herunter. Die bisherige bleibt unverändert.");
   const scenarioOf = ({ active, adjusted, rule }: Choice, id = "variante", name = "Variante") =>
     M.mergeScenario(plan, active, [
@@ -106,7 +108,7 @@ export function Scenarios({ plan, who, replacePlan }: ViewProps) {
       onCleanup(() => clearTimeout(timer));
     });
   const simulation = createMemo(() => {
-    const [p, unchanged] = [variant(), same()];
+    const [p, unchanged] = [variant(), same(), attempt()];
     let cancel = () => {};
     onCleanup(() => cancel());
     return whenResting(() => {
@@ -116,7 +118,7 @@ export function Scenarios({ plan, who, replacePlan }: ViewProps) {
       return job.result;
     });
   }, { lazy: true });
-  const planSimulation = createMemo(() => baseSimulation(plan, who), { lazy: true });
+  const planSimulation = createMemo(() => (attempt(), baseSimulation(plan, who)), { lazy: true });
   const earliest = createMemo(() => {
     const p = variant();
     return whenResting(() => new Map(M.adultsOf(p).map((a) => [a.id, M.earliestText(p, a)])));
@@ -125,7 +127,7 @@ export function Scenarios({ plan, who, replacePlan }: ViewProps) {
   const leanText = (s: Simulation) => (s.leanest ? `${Math.round(s.leanest.median * 100)} % des Plans` : "–");
   // In development Solid warns about abandoned flights here. That is fine: the work only starts after the wait.
   /** Shows "…" after every change until the new result is there. */
-  const Later = (props: { children: Element }) => <Waiting fallback="…" failed="–" on={variant()}>{props.children}</Waiting>;
+  const Later = (props: { children: Element }) => <Waiting fallback="…" failed="–" on={[variant(), attempt()]}>{props.children}</Waiting>;
 
   // --- Comparison ----------------------------------------------------------------------
   const headline = () =>
@@ -219,6 +221,7 @@ export function Scenarios({ plan, who, replacePlan }: ViewProps) {
               </Show>
             </tbody>
           </table>
+          {!child && <Waiting fallback="" failed={<SimulationFailed retry={() => setAttempt((n) => n + 1)} />} on={[variant(), attempt()]}>{simulation() && planSimulation() && ""}</Waiting>}
         </section>
         <section class="card adjust" aria-label="Variante anpassen">
           <h2>Variante anpassen</h2>
