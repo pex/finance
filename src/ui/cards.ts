@@ -26,8 +26,9 @@ const notes = (...list: (string | false)[]) => list.filter((n) => n !== false);
 
 export function wealthCard(plan: Plan, who: string, row: M.Row): CardData {
   return {
-    title: `Gesamtvermögen Ende ${row.year}`,
+    title: "Gesamtvermögen",
     amount: thousands(row.netWorth),
+    unit: `Ende ${row.year}`,
     format: thousands,
     parts: [
       { name: "Konten und Depots", value: row.liquid + row.reserved, color: BLUE },
@@ -44,14 +45,13 @@ export function wealthCard(plan: Plan, who: string, row: M.Row): CardData {
 /** Before retirement, where the income goes. Afterwards, what covers the expenses. */
 export function monthCard(plan: Plan, who: string, row: M.Row, retired: boolean): CardData {
   const m = (yearly: number) => yearly / 12;
-  const name = M.personName(plan, who);
   const tax = row.incomeTax + row.capitalTax + row.socialInsurance + row.health + row.inheritanceTax;
   const uses = row.expenses + row.debtService + tax + row.pensionContributions;
   if (retired)
     return {
-      title: who === "all" ? "So wird euer Bedarf gedeckt" : `So wird der Bedarf von ${name} gedeckt`,
+      title: "Monatlicher Bedarf",
       amount: euro(m(uses)),
-      unit: `im Monat, ${row.year}`,
+      unit: `im Jahr ${row.year}`,
       format: euro,
       parts: [
         { name: "Gesetzliche Rente", value: m(row.statutoryPension), color: BLUE },
@@ -68,9 +68,9 @@ export function monthCard(plan: Plan, who: string, row: M.Row, retired: boolean)
   const income = M.incomeOf(row);
   const rest = income - uses - row.savings;
   return {
-    title: who === "all" ? "So verteilt sich euer Einkommen" : `So verteilt sich das Einkommen von ${name}`,
+    title: "Monatliches Einkommen",
     amount: euro(m(income)),
-    unit: `im Monat vor Steuern, ${row.year}`,
+    unit: `vor Steuern, ${row.year}`,
     format: euro,
     parts: [
       { name: "Alltag", value: m(row.expenses), color: LIGHT },
@@ -91,15 +91,17 @@ export function childCards(plan: Plan, who: string, row: M.Row): CardData[] {
   const value = M.curveValue(row, true);
   return [
     {
-      title: `Vermögen Ende ${row.year}`,
+      title: "Vermögen",
       amount: thousands(value),
+      unit: `Ende ${row.year}`,
       format: thousands,
       parts: depots.length ? [{ name: "Depot und Konto", value, color: BLUE }] : [],
       notes: [],
     },
     {
-      title: "Sparrate der Eltern im Monat",
+      title: "Sparrate der Eltern",
       amount: euro(depots.reduce((s, d) => s + d.monthlyContribution, 0)),
+      unit: "im Monat",
       format: euro,
       separate: true,
       parts: plan.cashflows.filter((c) => c.concerns === who).map((c) => ({ name: c.name, value: c.monthlyAmount, color: c.direction === "income" ? GREEN : YELLOW })),

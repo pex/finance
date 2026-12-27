@@ -182,7 +182,7 @@ export function planDeviation(plan: Plan): { date: string; actual: number; plann
 
 /** Smallest covered share of the planned expenses in retirement, for one projection. */
 export const leanestText = (m: Metrics) =>
-  m.leanest === null ? "–" : `${Math.round(m.leanest.share * 100)} % des Plans`;
+  m.leanest === null ? "–" : `${Math.round(m.leanest.share * 100)} %`;
 
 /** Success rate as cases out of 100. Rounding never turns "almost" into "always" or "never". */
 export function outOf100({ successes, runs }: { successes: number; runs: number }): number {
@@ -257,51 +257,55 @@ export interface Milestone {
 const within = (plan: Plan, endYear: number) => (list: Milestone[]) =>
   list.filter((m) => m.year >= plan.household.firstYear && m.year <= endYear).sort((a, b) => a.year - b.year);
 
-/** Stages of life the overview can jump to. */
-export function milestones(plan: Plan, who: string, endYear: number): Milestone[] {
-  const list = [{ name: "Heute", year: plan.household.firstYear }];
+/** Smaller one-off payments are not marked: 1 % of the highest amount is about as much as the curve is thick. */
+export const VISIBLE_SHARE = 0.01;
+
+/** Stages of life, sales and large payments for the timeline of the overview. `peak` is the highest amount of the curve. */
+export function timelineEvents(plan: Plan, who: string, endYear: number, peak: number): Milestone[] {
+  const { defaultSplit, firstYear } = plan.household;
+  const list: Milestone[] = [{ name: "Heute", year: firstYear }];
   for (const c of childrenOf(plan)) if (who === "all" || who === c.id) list.push({ name: `${c.name} wird 18`, year: Number(c.birthMonth.slice(0, 4)) + 18 });
   for (const p of adultsOf(plan)) if (who === "all" || who === p.id) list.push({ name: `Rente ${p.name}`, year: retirementYear(p) });
+  if (!isChild(plan, who)) list.push(...payments());
   list.push({ name: "Ende", year: endYear });
   return within(plan, endYear)(list);
+
+  function payments(): Milestone[] {
+    const share = (shares: Shares) => (who === "all" ? 1 : shares.find((s) => s.person === who)?.share ?? 0);
+    const visible = (amount: number) => amount > 0 && amount >= peak * VISIBLE_SHARE;
+    const events = plan.events.flatMap((e) => {
+      if (e.type === "sale") {
+        const position = plan.positions.find((p) => p.id === e.position)!;
+        return share(position.owners) > 0 ? { name: `Verkauf ${position.name}`, year: e.year } : [];
+      }
+      if (e.type !== "oneOff" || !visible(e.amount * share(e.split ?? defaultSplit))) return [];
+      return { name: e.name, year: Math.floor(resolveMoment(e.when, plan.persons) / 12) };
+    });
+    const loans = plan.positions.flatMap((p) => {
+      if (p.kind !== "loan" || !p.maturity) return [];
+      const year = Number(p.maturity.slice(0, 4));
+      return visible(finalPayment(plan, p, year) * share(p.split ?? defaultSplit)) ? { name: `${p.name} wird fällig`, year } : [];
+    });
+    return [...events, ...loans];
+  }
 }
 
-/** One-off payments, sales and loans falling due, which explain kinks in the curve. */
-export function curveEvents(plan: Plan, who: string, endYear: number): Milestone[] {
-  if (isChild(plan, who)) return [];
-  const { defaultSplit } = plan.household;
-  const concerns = (shares: Shares) => who === "all" || shares.some((s) => s.person === who && s.share > 0);
-  const list: Milestone[] = [];
-  for (const e of plan.events) {
-    if (e.type === "sale") {
-      const position = plan.positions.find((p) => p.id === e.position)!;
-      if (concerns(position.owners)) list.push({ name: `Verkauf ${position.name}`, year: e.year });
-    }
-    if (e.type === "oneOff" && concerns(e.split ?? defaultSplit)) list.push({ name: e.name, year: Math.floor(resolveMoment(e.when, plan.persons) / 12) });
-  }
-  for (const p of plan.positions) {
-    if (p.kind !== "loan" || !p.maturity || !concerns(p.split ?? defaultSplit)) continue;
-    const year = Number(p.maturity.slice(0, 4));
-    if (hasFinalPayment(plan, p, year)) list.push({ name: `${p.name} wird fällig`, year });
-  }
-  return within(plan, endYear)(list);
-}
-
-/** False if the instalments or a sale pay off the loan before it falls due. */
-function hasFinalPayment(plan: Plan, loan: PositionOf<"loan">, maturityYear: number): boolean {
-  if (plan.events.some((e) => e.type === "sale" && e.position === loan.securedBy && e.year <= maturityYear)) return false;
+/** What is left to pay when the loan falls due. Zero if the instalments or a sale pay it off before. */
+function finalPayment(plan: Plan, loan: PositionOf<"loan">, maturityYear: number): number {
+  if (plan.events.some((e) => e.type === "sale" && e.position === loan.securedBy && e.year <= maturityYear)) return 0;
   let state: LoanState = loan;
   for (let year = plan.household.firstYear; year < maturityYear; year++) state = loanYear(loan, state, year);
-  return loanYear(loan, state, maturityYear).paid > loan.monthlyPayment * 12 + loan.annualExtraPayment + 1;
+  const rest = loanYear(loan, state, maturityYear).paid - loan.monthlyPayment * 12 - loan.annualExtraPayment;
+  return rest > 1 ? rest : 0;
 }
 
 export { metrics, project, type Metrics, type Row };
 
-/** What the simulation says about a view. Children are judged by their depot at 18, in the year grownIn. */
-export function safetyText(plan: Plan, who: string, s: Simulation, grownIn?: number): { title: string; detail: string } {
+/** What the simulation says about a view, the result first. Children are judged by their depot at 18, in the year grownIn. */
+export function safetyText(plan: Plan, who: string, s: Simulation, grownIn?: number): { result: string; detail: string } {
   if (isChild(plan, who)) {
     const grown = s.years.find((y) => y.year === grownIn);
-    return { title: grown ? `Mit 18 sind es in 80 von 100 Fällen ${thousands(grown[10])} bis ${thousands(grown[90])}.` : "So kann sich das Depot entwickeln.", detail: "" };
+    return { result: grown ? `Mit 18 sind es in 80 von 100 Fällen ${thousands(grown[10])} bis ${thousands(grown[90])}.` : "So kann sich das Depot entwickeln.", detail: "" };
   }
   const { firstYear, withdrawal } = plan.household;
   const low = s.lowLastsUntil;
@@ -310,5 +314,5 @@ export function safetyText(plan: Plan, who: string, s: Simulation, grownIn?: num
     : "";
   const worst = low === null ? "Selbst in den schlechtesten 10 von 100 Fällen reicht es bis zum Ende des Plans. "
     : `In den schlechtesten 10 von 100 Fällen reicht es${low < firstYear ? ` schon ${firstYear} nicht` : `${reachEnding(plan, who, low, "höchstens")} (${low})`}. `;
-  return { title: `In ${outOf100(s)} von 100 Fällen reicht ${savingsOf(plan, who)}.`, detail: lean + worst };
+  return { result: `In ${outOf100(s)} von 100 Fällen reicht ${savingsOf(plan, who)}.`, detail: lean + worst };
 }

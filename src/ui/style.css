@@ -43,8 +43,6 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; background: var(--sky
 .jumps { display: flex; flex-wrap: wrap; gap: 0 20px; align-items: center; }
 .jump { min-height: 44px; padding: 0; border: 0; background: none; color: var(--blue); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 .hero > .jump { text-align: left; }
-.jump[aria-current] { color: var(--ink); text-decoration: none; }
-.happening { min-height: 1.55em; font-weight: 600; }
 
 /* Start */
 .start { position: relative; overflow: hidden; min-height: 100vh; min-height: 100dvh; padding: 48px 24px; display: flex; justify-content: center; align-items: center; background: var(--sky); }
@@ -68,7 +66,17 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; background: var(--sky
 .family { list-style: none; padding: 0; display: flex; gap: 16px; }
 .family li { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; min-width: 56px; line-height: 1.3; text-align: center; }
 .chart svg { display: block; overflow: visible; }
-.slider-row { padding-left: 72px; }
+.axis { position: relative; margin-left: 72px; }
+.axis .point { position: absolute; top: 22px; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 3px solid var(--blue); border-radius: 50%; background: #fff; pointer-events: none; }
+.names { position: relative; }
+.names .stem { position: absolute; top: -10px; width: 1px; background: #7fa6cc; }
+.names button { position: absolute; height: 32px; padding: 0; border: 0; background: var(--sky); color: var(--blue); font-size: 16px; font-weight: 600; white-space: nowrap; }
+.names button:hover { text-decoration: underline; text-underline-offset: 4px; }
+.names button[aria-current] { color: var(--ink); font-weight: 700; }
+.here { min-height: 1.55em; text-align: center; font-weight: 600; }
+.steps { display: flex; justify-content: space-between; gap: 16px; }
+.steps .jump { text-align: left; text-decoration: none; line-height: 1.3; }
+.steps .next { margin-left: auto; text-align: right; }
 .years { appearance: none; display: block; width: calc(100% + 32px); height: 44px; margin: 0 -16px; background: transparent; cursor: grab; }
 .years::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: #557ca5; }
 .years::-moz-range-track { height: 6px; border-radius: 3px; background: #557ca5; }
@@ -151,11 +159,15 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; background: var(--sky
 .status-legend dt { justify-self: start; }
 .split { display: flex; flex-wrap: wrap; gap: 24px; align-items: stretch; }
 .compare { flex: 999 1 560px; padding: 32px 36px; }
-.compare h2 { font-size: 28px; line-height: 1.15; font-weight: 700; color: var(--ink); letter-spacing: -0.02em; text-wrap: balance; }
+.compare .result { font-size: 28px; line-height: 1.15; font-weight: 700; color: var(--ink); letter-spacing: -0.02em; text-wrap: balance; }
 .compare p { margin: 6px 0 20px; }
+.compare .result { margin: 4px 0 0; }
 .compare table { margin-top: 24px; }
 .compare tbody th { font-weight: 400; white-space: normal; width: 32%; }
+.compare tbody th span { display: block; }
+.compare thead th:first-child { white-space: normal; }
 .compare td { white-space: normal; text-wrap: balance; }
+.compare .status-tag { white-space: normal; }
 .compare td:last-child { font-weight: 700; }
 .compare .base { color: var(--blue); font-weight: 600; }
 .compare .variant { color: #a63f0c; font-weight: 600; }
