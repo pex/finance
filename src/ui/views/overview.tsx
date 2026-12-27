@@ -123,7 +123,7 @@ export function Overview({ plan, who, setWho, picked, setPicked }: ViewProps) {
 
   return (
     <>
-      <section class="hero first-tab" aria-label="Vermögen über die Zeit">
+      <section class="hero overview" aria-label="Vermögen über die Zeit">
         <Introduction />
         {!child && (
           <>
