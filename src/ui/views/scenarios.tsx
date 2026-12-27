@@ -168,7 +168,7 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
   // --- Comparison ----------------------------------------------------------------------
   const compared = (odds: Odds | null) =>
     compare(who, { plan, metrics: baseMetrics, rows: base }, { plan: variant(), metrics: m(), rows: rows() }, odds);
-  const Result = (props: { verdict: Verdict }) => (
+  const Result = (props: { verdict: Verdict; failed?: boolean }) => (
     <>
       <h2 class="result">{!same() && props.verdict.tone && <ToneIcon tone={props.verdict.tone} />}{same() ? "Noch wie im Basisplan" : props.verdict.headline}</h2>
       <dl class="outcomes">
@@ -176,7 +176,7 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
           {(f) => (
             <div class={{ minor: f.minor === true }}>
               <dt>{f.name}</dt>
-              <dd><strong>{f.value}</strong>{f.note && <> <span class="note">{f.note}</span></>}</dd>
+              <dd><strong>{props.failed && f.value === "…" ? "–" : f.value}</strong>{f.note && <> <span class="note">{f.note}</span></>}</dd>
               <dd class="change">{!same() && f.change && <ChangeTag change={f.change} />}</dd>
             </div>
           )}
@@ -282,8 +282,8 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
             <div class="results">
               <SpreadSwitch />
               <div role="status">
-                <Show when={!child && !same()} fallback={<Result verdict={compared(null)} />}>
-                  <Waiting on={[variant(), attempt()]} fallback={<Result verdict={compared(null)} />} failed={<Result verdict={compared(null)} />}>
+                <Show when={!child} fallback={<Result verdict={compared(null)} />}>
+                  <Waiting on={[variant(), attempt()]} fallback={<Result verdict={compared(null)} />} failed={<Result verdict={compared(null)} failed />}>
                     <Result verdict={compared({ base: planSimulation(), variant: simulation() })} />
                   </Waiting>
                 </Show>
