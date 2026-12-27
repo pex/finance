@@ -6,7 +6,7 @@ import { euro, pct, thousands } from "../format.ts";
 import { RULE_LABELS } from "../labels.ts";
 import type { ViewProps } from "../main.tsx";
 import * as M from "../model.ts";
-import { Fold, SimulationFailed, Waiting } from "../parts.tsx";
+import { SimulationFailed, Waiting } from "../parts.tsx";
 import { baseSimulation, simulateInWorker } from "../simulation.ts";
 import { byTopic, effectText } from "../scenarios.ts";
 import { StatusIcon, StatusLegend, StatusTag } from "../status.tsx";
@@ -20,6 +20,8 @@ interface Slider {
   step: number;
   read: (plan: Plan) => number;
   text: (value: number) => string;
+  /** Read out instead of the name if that leaves something open. */
+  fullName?: string;
   overrides: (value: number) => M.Overrides;
   /** Only shown with a withdrawal rule. */
   ruleOnly?: boolean;
@@ -55,15 +57,16 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
     key: `withdrawal-${key}`, name, min, max, step, ruleOnly: true, read: (p) => p.household.withdrawal[key], text: pct,
     overrides: (value) => [{ target: `household.withdrawal.${key}`, value }],
   });
+  const realReturn = plan.assumptions.find((a) => a.id === "return-equity")!.basis === "real";
   const sliders: Slider[] = [
     ...(child ? [] : adults.map((a): Slider => ({
       key: `retire-${a.id}`, name: `Rentenalter ${a.name}`, min: 50, max: 75, step: 1,
       read: (p) => M.adultsOf(p).find((x) => x.id === a.id)!.retirementAge,
-      text: (v) => `${v.toLocaleString("de-DE")} Jahre`,
+      text: (v) => v.toLocaleString("de-DE"),
       overrides: (value) => [{ target: `persons.${a.id}.retirementAge`, value }],
     }))),
     ...(child ? [] : [{
-      key: "spending", name: "Alltag im Ruhestand", min: 0.5, max: 1.5, step: 0.05,
+      key: "spending", name: "Alltag in Rente", min: 0.5, max: 1.5, step: 0.05,
       read: () => 1, text: (v: number) => `${Math.round(v * 100)} %`,
       overrides: (value: number) => plan.cashflows.flatMap((c) =>
         c.direction === "expense" && c.category !== "children"
@@ -74,7 +77,7 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
       withdrawalSlider("rate", "Entnahme im Jahr", 0.01, 0.1, 0.0025),
       withdrawalSlider("minimumShare", "Mindestbedarf", 0.4, 1, 0.05),
     ]),
-    assumptionSlider("return-equity", `Rendite Aktien ${plan.assumptions.find((a) => a.id === "return-equity")!.basis === "real" ? "nach Inflation" : ""}`.trim(), -0.02, 0.1),
+    { ...assumptionSlider("return-equity", "Aktienrendite", -0.02, 0.1), fullName: `Aktienrendite${realReturn ? " nach Inflation" : ""}` },
     assumptionSlider("inflation", "Inflation", 0, 0.1),
   ];
 
@@ -84,7 +87,6 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
   const [choice, setChoice] = createSignal(NOTHING);
   /** Raised to run a failed simulation again. */
   const [attempt, setAttempt] = createSignal(0);
-  const [message, setMessage] = createSignal("Speichern lädt eine neue Plandatei herunter. Die bisherige bleibt unverändert.");
   const scenarioOf = ({ active, adjusted, rule }: Choice, id = "variante", name = "Variante") =>
     M.mergeScenario(plan, active, [
       ...(rule ? [{ target: "household.withdrawal.rule", value: rule }] : []),
@@ -168,12 +170,12 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
   const Control = (props: { slider: Slider }) => {
     const s = props.slider;
     const current = () => choice().adjusted[s.key] ?? s.read(variant());
+    const planned = s.text(s.read(plan));
     return (
       <label class="control" hidden={s.ruleOnly === true && variantRule() === "need"}>
-        <span><span>{s.name}</span><strong>{s.text(current())}</strong></span>
-        <input type="range" min={s.min} max={s.max} step={s.step} value={current()} aria-valuetext={s.text(current())}
+        <span class="control-name">{s.name}{s.text(current()) !== planned && <small>statt {planned}</small>}<strong class={{ changed: s.text(current()) !== planned }}>{s.text(current())}</strong></span>
+        <input type="range" min={s.min} max={s.max} step={s.step} value={current()} aria-label={s.fullName ?? s.name} aria-valuetext={`${s.text(current())}, im Basisplan ${planned}`}
           onInput={(e) => { const next = Number(e.currentTarget.value); setChoice((c) => ({ ...c, adjusted: { ...c.adjusted, [s.key]: next } })); }} />
-        <small>Basisplan {s.text(s.read(plan))}</small>
       </label>
     );
   };
@@ -186,14 +188,12 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
   };
 
   // --- Saving --------------------------------------------------------------------------
+  let dialog!: HTMLDialogElement;
   let nameInput!: HTMLInputElement;
-  const save = () => {
+  const save = (e: SubmitEvent) => {
+    e.preventDefault();
     const name = nameInput.value.trim();
-    if (!name || same()) {
-      setMessage(name ? "Wähle zuerst eine Vorlage oder ändere einen Wert." : "Gib dem Szenario einen Namen.");
-      if (!name) nameInput.focus();
-      return;
-    }
+    dialog.close();
     const scenario = scenarioOf(choice(), M.slug(name, plan.scenarios.map((s) => s.id)), name);
     const next = planSchema.parse({ ...plan, scenarios: [...plan.scenarios, scenario] });
     const url = URL.createObjectURL(new Blob([formatPlan(next)], { type: "application/json" }));
@@ -230,36 +230,48 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
             </For>
           </div>
         </div>
-        <section class="card compare stage" aria-label="Vergleich">
-          <h2 class="result">{headline()}</h2>
-          <p class="effect" role="status">{same() ? "Wähle ein Szenario, um die Wirkung zu sehen." : effectText(who, { plan, metrics: baseMetrics, rows: base }, { plan: variant(), metrics: m(), rows: rows() })}</p>
-          <YearChart label={headline()} line={base.map(value)} variant={same() ? undefined : rows().map(value)} height={250}
-            year={year()} sign={yearSign(variant(), who, baseRow(), same() ? undefined : { variant: variantRow() })} events={events()} onYear={setPicked} />
-          <p class="soft small">{explanation()}</p>
-        </section>
-        <Fold title="Selbst anpassen">
-          <div class="adjust">
-            <For each={sliders.slice(0, ruleAt)}>{(s) => <Control slider={s} />}</For>
-            <Show when={!child}>
-              <label class="control">
-                <span>Entnahme im Ruhestand</span>
-                <select value={variantRule()} onChange={(e) => { const rule = e.currentTarget.value as Rule; setChoice((c) => ({ ...c, rule })); }}>
-                  <For each={WITHDRAWAL_RULES}>{(r) => <option value={r}>{RULE_LABELS[r].name}</option>}</For>
-                </select>
-                <small>{RULE_LABELS[variantRule()].detail}</small>
-              </label>
-            </Show>
-            <For each={sliders.slice(ruleAt)}>{(s) => <Control slider={s} />}</For>
-            <label class="field" for="scenario-name">Name des Szenarios
-              <input ref={nameInput} type="text" id="scenario-name" placeholder="z. B. Früher in Rente" maxlength={60} />
-            </label>
-            <div class="actions">
-              <button class="button primary" onClick={save}>Szenario speichern</button>
-              <button class="button" onClick={() => setChoice(NOTHING)}>Zurücksetzen</button>
+        <div class="stage">
+          <section class="card compare" aria-label="Vergleich">
+            <h2 class="result">{headline()}</h2>
+            <p class="effect" role="status">{same() ? "Wähle ein Szenario, um die Wirkung zu sehen." : effectText(who, { plan, metrics: baseMetrics, rows: base }, { plan: variant(), metrics: m(), rows: rows() })}</p>
+            <YearChart label={headline()} line={base.map(value)} variant={same() ? undefined : rows().map(value)} height={230} compact
+              year={year()} sign={yearSign(variant(), who, baseRow(), same() ? undefined : { variant: variantRow() })} events={events()} onYear={setPicked} />
+          </section>
+          <section class="card compare" aria-labelledby="adjust-title">
+            <div class="adjust-head">
+              <h2 class="strong" id="adjust-title">Selbst anpassen</h2>
+              <Show when={!same()}>
+                <button class="button" onClick={() => setChoice(NOTHING)}>Zurücksetzen</button>
+                <button class="button primary" onClick={() => dialog.showModal()}>Speichern</button>
+              </Show>
             </div>
-            <p class="muted small" role="status">{message()}</p>
-          </div>
-        </Fold>
+            <div class="adjust">
+              <For each={sliders.slice(0, ruleAt)}>{(s) => <Control slider={s} />}</For>
+              <Show when={!child}>
+                <label class="control" title={RULE_LABELS[variantRule()].detail}>
+                  <span class="control-name">Entnahme</span>
+                  <select value={variantRule()} onChange={(e) => { const rule = e.currentTarget.value as Rule; setChoice((c) => ({ ...c, rule })); }}>
+                    <For each={WITHDRAWAL_RULES}>{(r) => <option value={r}>{RULE_LABELS[r].name}</option>}</For>
+                  </select>
+                </label>
+              </Show>
+              <For each={sliders.slice(ruleAt)}>{(s) => <Control slider={s} />}</For>
+            </div>
+            <dialog ref={dialog} aria-labelledby="save-title">
+              <form onSubmit={save}>
+                <h2 class="strong" id="save-title">Szenario speichern</h2>
+                <label>Name
+                  <input ref={nameInput} type="text" required pattern=".*\S.*" title="Ein Name mit mindestens einem Zeichen" placeholder="z. B. Früher in Rente" maxlength={60} />
+                </label>
+                <p class="soft small">Lädt eine neue Plandatei mit diesem Szenario herunter. Die bisherige bleibt unverändert.</p>
+                <div class="actions">
+                  <button type="button" class="button" onClick={() => dialog.close()}>Abbrechen</button>
+                  <button class="button primary">Speichern</button>
+                </div>
+              </form>
+            </dialog>
+          </section>
+        </div>
       </section>
       <div class="split">
         <section class="card compare">
@@ -279,6 +291,7 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
         </section>
         <section class="card compare">
           <h2 class="strong">Der ganze Plan</h2>
+          <p class="soft">{explanation()}</p>
           <table>
             <Head />
             <tbody>
@@ -303,7 +316,7 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
       </div>
       {!child && <StatusLegend />}
       <p class="muted small">
-        Die Simulation rechnet {(plan.simulation?.runs ?? 1000).toLocaleString("de-DE")} Verläufe mit schwankenden Renditen und schwankender Inflation. Basisplan und Variante erleben dieselben Verläufe. Mit einer Entnahmeregel heißt „reicht“, dass der Mindestbedarf gedeckt ist.
+        {!child && `Entnahme „${RULE_LABELS[variantRule()].name}“: ${RULE_LABELS[variantRule()].detail} `}{realReturn && "Die Aktienrendite gilt nach Inflation. "}Die Simulation rechnet {(plan.simulation?.runs ?? 1000).toLocaleString("de-DE")} Verläufe mit schwankenden Renditen und schwankender Inflation. Basisplan und Variante erleben dieselben Verläufe. Mit einer Entnahmeregel heißt „reicht“, dass der Mindestbedarf gedeckt ist.
       </p>
     </>
   );

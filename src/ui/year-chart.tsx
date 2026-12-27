@@ -10,7 +10,7 @@ import { Timeline } from "./timeline.tsx";
 const DRAG = 6;
 
 /** The curve picks a year by click or drag. The slider below does the same for keyboards and screen readers. */
-export function YearChart(props: ChartProps & { events: Milestone[]; year: number; sign: Sign; onYear: (year: number) => void }) {
+export function YearChart(props: ChartProps & { events: Milestone[]; year: number; sign: Sign; compact?: boolean; onYear: (year: number) => void }) {
   const [width, measure] = createWidth();
   const [preview, setPreview] = createSignal<number | null>(null);
   /** Where the sign stays while its arrows are used, so that they do not move away from the pointer. */
@@ -111,7 +111,7 @@ export function YearChart(props: ChartProps & { events: Milestone[]; year: numbe
         <div class="pick" style={{ left: `${MARGIN_LEFT}px` }} onPointerDown={down} onPointerMove={move} onPointerCancel={() => { start = null; }}
           onPointerLeave={() => setPreview(null)} onClick={(e) => pick(yearAt(e))} />
       </div>
-      <Timeline events={props.events} first={first()} last={last()} year={props.year} onYear={pick}
+      <Timeline compact={props.compact} events={props.events} first={first()} last={last()} year={props.year} onYear={pick}
         valueText={props.sign.values.map((v) => [v.name, v.text].filter(Boolean).join(" ")).join(", ")} />
     </div>
   );
