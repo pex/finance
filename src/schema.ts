@@ -311,6 +311,22 @@ const snapshot = z.strictObject({
 
 // --- Plan ---------------------------------------------------------------------------
 
+export const WITHDRAWAL_RULES = ["need", "fixed", "percentage", "dynamic"] as const;
+
+const withdrawal = z.strictObject({
+  rule: z
+    .enum(WITHDRAWAL_RULES)
+    .default("need")
+    .describe(
+      "need: as much as the expenses require. fixed: share of the assets at retirement, then constant in real terms. " +
+        "percentage: share of the current assets every year. dynamic: like percentage, with limited yearly changes",
+    ),
+  rate: fraction.default(0.04).describe("Share of accounts and depots per year, after tax on sales"),
+  maxIncrease: fraction.default(0.05).describe("dynamic: largest real increase over the previous year"),
+  maxDecrease: fraction.default(0.025).describe("dynamic: largest real decrease from the previous year"),
+  minimumShare: fraction.default(0.7).describe("Share of everyday expenses that no rule may cut"),
+});
+
 const household = z.strictObject({
   asOf: isoDate.describe("Date of the values"),
   firstYear: year.describe("First projected year"),
@@ -321,6 +337,7 @@ const household = z.strictObject({
   survivorExpenseShare: fraction
     .default(0.4)
     .describe("Share of the deceased's expenses that the survivor keeps paying"),
+  withdrawal: withdrawal.prefault({}).describe("How much is taken from the assets in retirement"),
 });
 
 const simulation = z

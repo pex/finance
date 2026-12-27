@@ -209,6 +209,10 @@ export function overviewView({ plan, who }: Context): Node[] {
       ? grown ? `Mit 18 sind es in 80 von 100 Fällen ${thousands(grown[10])} bis ${thousands(grown[90])}.` : "So kann sich das Depot entwickeln."
       : `In ${M.outOf100(s)} von 100 Fällen reicht das Geld.`;
     const low = s.lowLastsUntil;
+    const { rule, minimumShare } = plan.household.withdrawal;
+    const lean = !child && rule !== "need" && s.leanest
+      ? `Gemeint ist der Mindestbedarf, ${Math.round(minimumShare * 100)} % der geplanten Ausgaben. Im knappsten Jahr sind in der Mitte der Fälle ${Math.round(s.leanest.median * 100)} % gedeckt. `
+      : "";
     const detail = child ? "" : low === null
       ? "Selbst in den schlechtesten 10 von 100 Fällen wird es nicht knapp. "
       : low < first ? `In den schlechtesten 10 von 100 Fällen fehlt schon ${first} Geld. ` : `In den schlechtesten 10 von 100 Fällen reicht es höchstens bis ${low}. `;
@@ -223,7 +227,7 @@ export function overviewView({ plan, who }: Context): Node[] {
     });
     return [
       h("h2", { class: "strong" }, title),
-      h("p", { class: "soft" }, `${detail}${count} zufällige Verläufe, in denen Renditen und Inflation von Jahr zu Jahr schwanken.`),
+      h("p", { class: "soft" }, `${lean}${detail}${count} zufällige Verläufe, in denen Renditen und Inflation von Jahr zu Jahr schwanken.`),
       fan.element,
       h("div", { class: "legend" },
         h("span", {}, h("i", { class: "line" }), "Mittlerer Verlauf"),

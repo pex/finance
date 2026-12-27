@@ -2,7 +2,7 @@ import type { Context } from "../main.ts";
 import type { Moment, Plan, Position, Shares } from "../../schema.ts";
 import { h } from "../dom.ts";
 import { day, euro, month, pct } from "../format.ts";
-import { assumptionLabel, CATEGORY_LABELS, SIMPLIFICATIONS } from "../labels.ts";
+import { assumptionLabel, CATEGORY_LABELS, RULE_LABELS, SIMPLIFICATIONS } from "../labels.ts";
 import * as M from "../model.ts";
 import { DEFAULT_SIMULATION } from "../../engine/montecarlo.ts";
 import { DEFAULT_VOLATILITY } from "../../engine/returns/random.ts";
@@ -86,11 +86,18 @@ export function assumptionsView({ plan, who }: Context): Node[] {
     }));
 
   const { household } = plan;
+  const { withdrawal } = household;
   const rules: Line[] = [
     { name: "Aufteilung ohne eigene Angabe", detail: "gilt für alle Posten ohne eigenen Schlüssel", value: split(fallback) },
     ...(M.adultsOf(plan).length > 1 ? [{ name: "Füreinander einspringen", detail: "wenn das Geld einer Person aufgebraucht ist", value: household.mutualSupport ? "ja" : "nein" }] : []),
     { name: "Überschüsse", detail: "was nach Ausgaben und Sparraten übrig bleibt", value: household.surplusTo === "account" ? "aufs Konto" : "ins Depot" },
     { name: "Ausgaben nach einem Todesfall", detail: "Anteil des Verstorbenen, der weiterläuft", value: pct(household.survivorExpenseShare) },
+    { name: "Entnahme im Ruhestand", detail: RULE_LABELS[withdrawal.rule].detail, value: RULE_LABELS[withdrawal.rule].name },
+    ...(withdrawal.rule === "need" ? [] : [
+      { name: "Entnahme im Jahr", detail: "Anteil von Konten und Depots, nach Steuern auf Verkäufe", value: pct(withdrawal.rate) },
+      ...(withdrawal.rule === "dynamic" ? [{ name: "Änderung zum Vorjahr", detail: "Grenzen nach Inflation", value: `−${pct(withdrawal.maxDecrease)} bis +${pct(withdrawal.maxIncrease)}` }] : []),
+      { name: "Mindestbedarf", detail: "Anteil der Alltagsausgaben, den keine Regel kürzt", value: pct(withdrawal.minimumShare) },
+    ]),
   ];
 
   return [

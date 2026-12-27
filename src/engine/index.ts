@@ -65,7 +65,14 @@ export interface Metrics {
   /** Last year without a shortfall. null means the money lasts until the end of the projection. */
   lastsUntil: number | null;
   endYear: number;
+  /** Year in full retirement with the smallest share of the planned expenses, and the amount covered per month. */
+  leanest: { year: number; share: number; monthly: RealEuro } | null;
 }
+
+type Coverage = Record<"expenses" | "plannedExpenses" | "shortfall" | "inheritanceTax", number>;
+/** Expenses that are paid for. A shortfall caused by inheritance tax does not count as missing everyday money. */
+const covered = (f: Coverage): number => Math.max(0, f.expenses - Math.max(0, f.shortfall - f.inheritanceTax));
+export const coveredShare = (f: Coverage): number => (f.plannedExpenses > 0 ? covered(f) / f.plannedExpenses : 1);
 
 export function metrics(plan: Plan, view: View = HOUSEHOLD, returns?: ReturnSeries): Metrics {
   const rows = project(plan, view, returns);
@@ -73,10 +80,10 @@ export function metrics(plan: Plan, view: View = HOUSEHOLD, returns?: ReturnSeri
   const endYear = rows.at(-1)?.year ?? plan.household.firstYear;
   const short = rows.find((r) => r.shortfall > 1);
   const lastsUntil = short ? short.year - 1 : null;
-  if (people.length === 0) return { assetsAtRetirement: null, monthlyGap: null, retirementYear: null, lastsUntil, endYear };
+  if (people.length === 0) return { assetsAtRetirement: null, monthlyGap: null, retirementYear: null, lastsUntil, endYear, leanest: null };
 
   // First year in which everyone in the view is retired all year.
-  const retirementYear = Math.max(...people.map((p) => Math.ceil(monthAfterAge(p, p.retirementAge) / 12)));
+  const retirementYear = fullRetirementYear(people);
   const row = rows.find((r) => r.year === retirementYear);
   const before = rows.find((r) => r.year === retirementYear - 1);
   return {
@@ -88,8 +95,15 @@ export function metrics(plan: Plan, view: View = HOUSEHOLD, returns?: ReturnSeri
     retirementYear,
     lastsUntil,
     endYear,
+    leanest: rows
+      .filter((r) => r.year >= retirementYear)
+      .map((r) => ({ year: r.year, share: coveredShare(r), monthly: covered(r) / 12 }))
+      .reduce<Metrics["leanest"]>((low, r) => (low === null || r.share < low.share - 1e-9 ? r : low), null),
   };
 }
+
+export const fullRetirementYear = (people: readonly Adult[]): number =>
+  Math.max(...people.map((p) => Math.ceil(monthAfterAge(p, p.retirementAge) / 12)));
 
 /** Earliest retirement age in whole years at which the household's money lasts. The other person stays unchanged. */
 export function earliestRetirementAge(plan: Plan, personId: string, maximum = 75): number | null {

@@ -1,4 +1,4 @@
-import type { EXPENSE_CATEGORIES, REQUIRED_ASSUMPTIONS, VOLATILITY_ASSUMPTIONS } from "../schema.ts";
+import type { EXPENSE_CATEGORIES, REQUIRED_ASSUMPTIONS, VOLATILITY_ASSUMPTIONS, WITHDRAWAL_RULES } from "../schema.ts";
 
 export const ASSUMPTION_LABELS: Record<(typeof REQUIRED_ASSUMPTIONS)[number] | (typeof VOLATILITY_ASSUMPTIONS)[number], string> = {
   inflation: "Inflation",
@@ -31,12 +31,21 @@ export const CATEGORY_LABELS: Record<(typeof EXPENSE_CATEGORIES)[number], string
   other: "Sonstiges",
 };
 
+export const RULE_LABELS: Record<(typeof WITHDRAWAL_RULES)[number], { name: string; detail: string }> = {
+  need: { name: "Nach Bedarf", detail: "So viel, wie die Ausgaben im Plan erfordern." },
+  fixed: { name: "Fest", detail: "Ein Anteil des Vermögens zu Rentenbeginn, danach jedes Jahr gleich viel Kaufkraft." },
+  percentage: { name: "Prozentual", detail: "Jedes Jahr derselbe Anteil des aktuellen Vermögens. Der Alltag schwankt mit den Kursen." },
+  dynamic: { name: "Dynamisch", detail: "Wie prozentual, aber von Jahr zu Jahr nur begrenzt mehr oder weniger." },
+};
+
 export const SIMPLIFICATIONS = [
   "Ein Schritt je Jahr, nur Kredite werden monatlich gerechnet.",
   "Basisplan und Szenarien rechnen jedes Jahr mit derselben Rendite. Nur die Simulation lässt Renditen und Inflation schwanken.",
   "In der Simulation wächst das Geld in der Hälfte der Verläufe schneller als angenommen, in der anderen langsamer. Schlechte Aktienjahre folgen zufällig aufeinander, extreme Einbrüche sind eher zu selten.",
   "Steuerrecht von heute, ohne Kirchensteuer, Kinderfreibetrag und Betreuungskosten.",
   "Entnommen wird erst vom Konto, dann aus den Depots. Haus und Firma zählen nur nach einem Verkauf.",
+  "Eine Entnahmeregel gilt ab dem ersten vollen Jahr, in dem alle Erwachsenen in Rente sind, und zählt nach Steuern auf Verkäufe. Einmalige Zahlungen kommen zusätzlich aus dem Vermögen.",
+  "Entnahmeregeln kürzen den Alltag nur bis zum Mindestbedarf. Mit einer Regel heißt „das Geld reicht“, dass dieser Mindestbedarf gedeckt ist.",
   "Gesetzliche Rente ab 63 mit Abschlägen, ohne Prüfung der Wartezeit.",
   "Das Erbe geht ganz an die überlebende Person, die Kinder erben nicht.",
 ];

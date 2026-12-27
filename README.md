@@ -2,7 +2,8 @@
 
 Projects the finances, assets and pensions of a household with one or two adults and children, based on German tax
 and social security rules. A static web app without a backend: the plan is a local JSON file and never leaves the device.
-It calculates with fixed assumptions and simulates fluctuating returns. Withdrawal strategies are still to come.
+It calculates with fixed assumptions and simulates fluctuating returns. Withdrawals in retirement
+follow the planned expenses or one of three rules.
 
 **All example data is made up. This is not financial or tax advice.**
 
@@ -41,7 +42,21 @@ Every push to `main` is checked and then deployed to GitHub Pages (`.github/work
 - A plan and its variants face the same random paths, so differences come from the plan and not from chance.
 - No historical returns are included: the usual long-term data set forbids commercial use and requires the same license.
 
+## Withdrawal rules
+Set in `household.withdrawal`, for fixed returns and simulations alike:
+
+- `need`: as much as the planned expenses require (default).
+- `fixed`: a share of the assets at retirement, then the same purchasing power every year.
+- `percentage`: the same share of the current assets every year.
+- `dynamic`: like `percentage`, but the real change per year is limited (`maxIncrease`, `maxDecrease`).
+
+With a rule, everyday expenses follow the money: income plus withdrawal minus taxes, insurance and loans. They never fall
+below `minimumShare` of the plan while there is money left. "The money lasts" then means that this minimum is covered, so
+compare rules by the leanest year as well.
+
 ## Simplifications
+- Withdrawal rules start with the first full year in which all adults are retired. Rates count after tax on sales.
+  One-off payments, inheritance tax and taxes on one-off income come on top of the budget.
 - Simulated stock returns are independent from year to year and extreme crashes are rather too rare. Life spans are fixed.
 - Current tax law, thresholds move with `tax-indexation`. No church tax.
 - No child tax allowance and no deduction of childcare costs, so the tax is rather too high.

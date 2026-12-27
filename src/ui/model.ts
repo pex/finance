@@ -69,6 +69,10 @@ export function planDeviation(plan: Plan): { date: string; actual: number; plann
   };
 }
 
+/** Smallest covered share of the planned expenses in retirement, for one projection. */
+export const leanestText = (m: Metrics) =>
+  m.leanest === null ? "–" : `${Math.round(m.leanest.share * 100)} % des Plans`;
+
 /** Success rate as cases out of 100. Rounding never turns "almost" into "always" or "never". */
 export function outOf100({ successes, runs }: { successes: number; runs: number }): number {
   const rounded = Math.round((successes / runs) * 100);
