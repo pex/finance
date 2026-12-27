@@ -90,7 +90,9 @@ export function Start(props: { loaded: PlanFile | null; open: (file: PlanFile) =
           </label>
           <label class="keep">
             <input type="checkbox" checked={keep()} onChange={(e) => void store(e.currentTarget.checked, shown())} />
-            <span>Auf diesem Gerät merken<br /><span class="muted small">Ausschalten löscht den gemerkten Plan. Änderungen an der Datei kommen erst an, wenn du sie neu öffnest.</span></span>
+            <span>Auf diesem Gerät merken<br /><span class="muted small">{keep()
+              ? "Der Plan bleibt in diesem Browser gespeichert, auch wenn du ihn beendest. Haken entfernen löscht ihn. Änderungen an der Datei kommen erst an, wenn du sie neu öffnest."
+              : "Ohne Haken ist der Plan weg, sobald du die Seite neu lädst oder schließt."}</span></span>
           </label>
         </div>
         <div role="alert">
