@@ -1,5 +1,5 @@
 import { earliestRetirementAge, HOUSEHOLD, metrics, project, type Metrics, type Row, type View } from "../engine/index.ts";
-import { monthAfterAge, resolveMoment } from "../engine/time.ts";
+import { ageAtYearEnd, monthAfterAge, resolveMoment } from "../engine/time.ts";
 import { applyScenarios } from "../scenario.ts";
 import type { Adult, Plan, Scenario } from "../schema.ts";
 
@@ -14,13 +14,37 @@ export const isChild = (plan: Plan, who: string) => childrenOf(plan).some((c) =>
 /** The stock shown by the curve: a child's own depot, otherwise what may cover retirement. */
 export const curveValue = (row: Row, child: boolean) => (child ? row.liquid + row.reserved : row.liquid);
 
-export const reachText = (m: Metrics) =>
-  m.lastsUntil === null ? `bis mindestens ${m.endYear}` : `bis ${m.lastsUntil}`;
+/** A point in time by age, with the year in brackets. The household names every adult still alive then. */
+function untilAge(plan: Plan, who: string, year: number): string {
+  const adults = adultsOf(plan);
+  const person = adults.find((p) => p.id === who);
+  if (person) return `bis zum Alter von ${ageAtYearEnd(person, year)} (${year})`;
+  const alive = adults.filter((p) => ageAtYearEnd(p, year) <= p.planningAge);
+  // In the last year everyone has reached their planning age, some of them in earlier years.
+  const atEnd = adults.every((p) => ageAtYearEnd(p, year) >= p.planningAge);
+  const names = atEnd ? adults.map((p) => `${p.name} ${p.planningAge}`) : alive.map((p) => `${p.name} ${ageAtYearEnd(p, year)}`);
+  return `bis ${names.join(" und ")} ist (${year})`;
+}
 
-export const reachSentence = (m: Metrics, firstYear: number, prefix: string) =>
-  m.lastsUntil !== null && m.lastsUntil < firstYear
-    ? `${prefix} das Geld schon ${firstYear} nicht.`
-    : `${prefix} das Geld ${reachText(m)}.`;
+const reach = (m: Metrics): [number, string] => (m.lastsUntil === null ? [m.endYear, "mindestens"] : [m.lastsUntil, ""]);
+
+/** How long the money lasts, for table cells and buttons. */
+export function reachText(plan: Plan, who: string, m: Metrics): string {
+  const [year, qualifier] = reach(m);
+  return `${qualifier} ${untilAge(plan, who, year)}`.trim();
+}
+
+/** Continues a phrase such as "Das Geld reicht". The household form is a clause, so it needs a comma. */
+export function reachEnding(plan: Plan, who: string, year: number, qualifier = ""): string {
+  const clause = !adultsOf(plan).some((p) => p.id === who);
+  return `${qualifier && ` ${qualifier}`}${clause ? "," : ""} ${untilAge(plan, who, year)}`;
+}
+
+export function reachSentence(plan: Plan, who: string, m: Metrics, prefix: string): string {
+  const { firstYear } = plan.household;
+  const missing = m.lastsUntil !== null && m.lastsUntil < firstYear;
+  return `${prefix}${missing ? ` schon ${firstYear} nicht` : reachEnding(plan, who, ...reach(m))}`;
+}
 
 export function withEquityReturn(plan: Plan, delta: number): Plan {
   return { ...plan, assumptions: plan.assumptions.map((a) => (a.id === "return-equity" ? { ...a, value: a.value + delta } : a)) };
@@ -28,9 +52,11 @@ export function withEquityReturn(plan: Plan, delta: number): Plan {
 
 export const retirementYear = (p: Adult, age = p.retirementAge) => Math.floor(monthAfterAge(p, age) / 12);
 
+export const retirementText = (p: Adult, age = p.retirementAge) => `mit ${age.toLocaleString("de-DE")} (${retirementYear(p, age)})`;
+
 export function earliestText(plan: Plan, person: Adult): string {
   const age = earliestRetirementAge(plan, person.id);
-  return age === null ? "nach 75" : `${retirementYear(person, age)}, mit ${age}`;
+  return age === null ? "nach 75" : retirementText(person, age);
 }
 
 export function childAt18(plan: Plan, id: string): { year: number; value: number } | null {

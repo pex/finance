@@ -53,7 +53,7 @@ export function assumptionsView({ plan, who }: Context): Node[] {
       p.role === "child"
         ? [{ name: p.name, detail: ["Kind", p.note].filter(Boolean).join(" · "), value: `geboren ${month(p.birthMonth)}` }]
         : [
-            { name: `Rentenbeginn ${p.name}`, detail: [`geboren ${month(p.birthMonth)}`, p.note].filter(Boolean).join(" · "), value: `${M.retirementYear(p)}, mit ${p.retirementAge.toLocaleString("de-DE")}` },
+            { name: `Rentenbeginn ${p.name}`, detail: [`geboren ${month(p.birthMonth)}`, p.note].filter(Boolean).join(" · "), value: M.retirementText(p) },
             { name: `Lebensdauer ${p.name}`, detail: "bis dahin wird gerechnet", value: `${p.planningAge} Jahre` },
             p.healthInsurance.type === "private"
               ? { name: `Krankenversicherung ${p.name}`, detail: `privat, steigt um ${pct(p.healthInsurance.annualIncrease.value)}${p.healthInsurance.annualIncrease.basis === "real" ? " + Inflation" : ""} im Jahr`, value: `${euro(p.healthInsurance.monthlyAmount)} im Monat` }

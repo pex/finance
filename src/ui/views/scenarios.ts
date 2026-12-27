@@ -25,7 +25,6 @@ type Rule = (typeof WITHDRAWAL_RULES)[number];
 export function scenariosView({ plan, who, replacePlan }: Context): Node[] {
   const child = M.isChild(plan, who);
   const view = M.viewOf(who);
-  const first = plan.household.firstYear;
   const adults = M.adultsOf(plan);
   const base = M.project(plan, view);
   const baseMetrics = M.metrics(plan, view);
@@ -82,8 +81,7 @@ export function scenariosView({ plan, who, replacePlan }: Context): Node[] {
   // --- Templates ---------------------------------------------------------------------
   const outcome = (p: Plan) => {
     if (child) return `${thousands(M.childAt18(p, who)?.value ?? 0)} mit 18`;
-    const m = M.metrics(p, view);
-    return m.lastsUntil !== null && m.lastsUntil < first ? `Reicht ${first} nicht` : `Reicht ${M.reachText(m)}`;
+    return M.reachSentence(p, who, M.metrics(p, view), "Reicht");
   };
   const buttons = presets.map((s) => ({
     id: s.id,
@@ -137,7 +135,7 @@ export function scenariosView({ plan, who, replacePlan }: Context): Node[] {
     const value = (r: M.Row) => ({ year: r.year, value: M.curveValue(r, child) });
     const headline = same
       ? "Die Variante entspricht dem Basisplan."
-      : child ? `Dann sind es mit 18 etwa ${thousands(M.childAt18(variant, who)?.value ?? 0)}.` : M.reachSentence(m, first, "Dann reicht");
+      : child ? `Dann sind es mit 18 etwa ${thousands(M.childAt18(variant, who)?.value ?? 0)}.` : M.reachSentence(variant, who, m, "Dann reicht das Geld") + ".";
     const graph = chart({ label: headline, line: base.map(value), variant: same ? undefined : rows.map(value), height: 340 });
 
     const line = (name: string, a: string, b: string | HTMLElement) => h("tr", {}, h("th", { scope: "row" }, name), h("td", {}, a), h("td", {}, b));
@@ -153,7 +151,7 @@ export function scenariosView({ plan, who, replacePlan }: Context): Node[] {
       body.push(
         line("Vermögen bei Rentenbeginn", money(baseMetrics.assetsAtRetirement, thousands), money(m.assetsAtRetirement, thousands)),
         line("Lücke im Monat", money(baseMetrics.monthlyGap), money(m.monthlyGap)),
-        line("Das Geld reicht", M.reachText(baseMetrics), M.reachText(m)),
+        line("Das Geld reicht", M.reachText(plan, who, baseMetrics), M.reachText(variant, who, m)),
         line("Alltag im knappsten Rentenjahr", M.leanestText(baseMetrics), M.leanestText(m)),
       );
       for (const a of adults.filter((x) => who === "all" || x.id === who)) {
@@ -168,7 +166,7 @@ export function scenariosView({ plan, who, replacePlan }: Context): Node[] {
     }
     comparison.replaceChildren(
       h("h2", {}, headline),
-      h("p", { class: "soft" }, child ? "In heutigen Euro." : M.reachSentence(baseMetrics, first, "Im Basisplan reicht")),
+      h("p", { class: "soft" }, child ? "In heutigen Euro." : M.reachSentence(plan, who, baseMetrics, "Im Basisplan reicht das Geld") + "."),
       graph.element,
       h("table", {}, h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "In heutigen Euro"), h("th", { scope: "col", class: "base" }, "Basisplan"), h("th", { scope: "col", class: "variant" }, "Variante"))), h("tbody", {}, ...body)),
     );

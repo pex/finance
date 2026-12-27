@@ -79,9 +79,9 @@ export function overviewView({ plan, who }: Context): Node[] {
     subline = grown && lowGrown ? `Bei ${pct(equity - BAND)} Aktienrendite sind es etwa ${thousands(lowGrown.value)}. In heutigen Euro.` : "In heutigen Euro.";
     year = grown?.year ?? first;
   } else {
-    headline = M.reachSentence(result, first, name ? `Für ${name} reicht` : "Es reicht").replace("Es reicht das Geld", "Das Geld reicht");
+    headline = `${M.reachSentence(plan, who, result, name ? `Für ${name} reicht das Geld` : "Das Geld reicht")}.`;
     const ages = M.adultsOf(plan).filter((p) => who === "all" || p.id === who).map((p) => `${p.name} bis ${p.planningAge}`).join(", ");
-    subline = `${M.reachSentence(lowResult, first, `Bei ${pct(equity - BAND)} Aktienrendite reicht`)} Gerechnet für ${ages}.`;
+    subline = `${M.reachSentence(plan, who, lowResult, `Bei ${pct(equity - BAND)} Aktienrendite reicht das Geld`)}. Gerechnet für ${ages}.`;
     year = Math.min(last, Math.max(first, result.retirementYear ?? first));
   }
 
@@ -112,7 +112,7 @@ export function overviewView({ plan, who }: Context): Node[] {
       ...adults.flatMap((p) => [
         adults.length > 1 && h("div", { class: "soft" }, p.name),
         h("div", { class: "big tight" }, M.earliestText(plan, p)),
-        h("div", { class: "muted" }, `Geplant ${M.retirementYear(p)}, mit ${p.retirementAge.toLocaleString("de-DE")}`),
+        h("div", { class: "muted" }, `Geplant ${M.retirementText(p)}`),
       ]),
       h("p", { class: "muted small" }, "So früh, dass das Geld des Haushalts bis zum Ende reicht. Die andere Person bleibt beim Plan."),
       h("a", { href: "#szenarien" }, "Szenarien vergleichen"),
@@ -215,7 +215,7 @@ export function overviewView({ plan, who }: Context): Node[] {
       : "";
     const detail = child ? "" : low === null
       ? "Selbst in den schlechtesten 10 von 100 Fällen wird es nicht knapp. "
-      : low < first ? `In den schlechtesten 10 von 100 Fällen fehlt schon ${first} Geld. ` : `In den schlechtesten 10 von 100 Fällen reicht es höchstens bis ${low}. `;
+      : low < first ? `In den schlechtesten 10 von 100 Fällen fehlt schon ${first} Geld. ` : `In den schlechtesten 10 von 100 Fällen reicht es${M.reachEnding(plan, who, low, "höchstens")}. `;
     const fan = chart({
       label: `${title} In der Mitte der Fälle sind es Ende ${last} ${thousands(years.at(-1)![50])}, in den unteren 10 von 100 höchstens ${thousands(years.at(-1)![10])}.`,
       line: years.map((y) => ({ year: y.year, value: y[50] })),
