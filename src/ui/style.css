@@ -78,6 +78,9 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; background: var(--sky
 .legend i { width: 22px; border-radius: 4px; }
 .legend .line { height: 5px; background: var(--blue); }
 .legend .band { height: 14px; background: #8dbbe4; }
+.safety .legend .band { background: #a9cdee; }
+.safety .legend .band.wide { background: #d3e6f9; }
+.safety .chart { margin: 20px 0 12px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 24px; }
 .card { background: #fff; border-radius: 20px; padding: 24px; min-width: 0; }
 .card h2 { font-size: 17px; font-weight: 600; color: var(--muted); }

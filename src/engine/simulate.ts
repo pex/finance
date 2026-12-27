@@ -119,7 +119,7 @@ export function simulate(plan: Plan, returns: ReturnSeries, options: SimulationO
   const children = persons.filter((p) => p.role === "child");
   const first = household.firstYear;
   const firstMonth = first * 12;
-  const lastYear = Math.max(...adults.map((p) => birthYear(p) + p.planningAge));
+  const last = lastYear(plan);
 
   const retirement = new Map(adults.map((p) => [p.id, monthAfterAge(p, p.retirementAge)]));
   const alive = (p: Adult, year: number) => ageAtYearEnd(p, year) <= p.planningAge;
@@ -177,6 +177,7 @@ export function simulate(plan: Plan, returns: ReturnSeries, options: SimulationO
   let taxIndex = 1;
   let wageIndex = 1;
   let pensionIndex = 1;
+  const cashflowSplits = new Map(plan.cashflows.map((c) => [c.id, toMap(c.split ?? household.defaultSplit)]));
   const cashflowIndex = new Map(plan.cashflows.map((c) => [c.id, 1]));
   const premiumIndex = new Map(adults.map((p) => [p.id, 1]));
 
@@ -234,7 +235,7 @@ export function simulate(plan: Plan, returns: ReturnSeries, options: SimulationO
 
   const results: YearResult[] = [];
 
-  for (let year = first; year <= lastYear; year++) {
+  for (let year = first; year <= last; year++) {
     const { inflation, assets } = returns(year);
     const tv = taxValues(year);
     const sv = socialValues(year);
@@ -329,7 +330,7 @@ export function simulate(plan: Plan, returns: ReturnSeries, options: SimulationO
       let employedMonths = 0;
       for (const c of plan.cashflows) {
         if (c.direction !== "income") continue;
-        const split = toMap(c.split ?? household.defaultSplit);
+        const split = cashflowSplits.get(c.id)!;
         const from = c.start ? at(c.start) : -Infinity;
         const to = c.end ? at(c.end) : Infinity;
         const monthly = c.monthlyAmount * cashflowIndex.get(c.id)!;
@@ -509,7 +510,7 @@ export function simulate(plan: Plan, returns: ReturnSeries, options: SimulationO
       const amount = c.monthlyAmount * cashflowIndex.get(c.id)! * months;
       for (const p of living) {
         const factor = 1 + (c.retirementShare - 1) * retiredShare(p);
-        f(p).expenses += amount * factor * portion(toMap(c.split ?? household.defaultSplit), p, year, survivor);
+        f(p).expenses += amount * factor * portion(cashflowSplits.get(c.id)!, p, year, survivor);
       }
     }
     for (const s of sales) {
@@ -644,6 +645,10 @@ export function simulate(plan: Plan, returns: ReturnSeries, options: SimulationO
 }
 
 const birthYear = (p: Person): number => Number(p.birthMonth.slice(0, 4));
+
+/** Last projected year: the oldest age planned for any adult. */
+export const lastYear = (plan: Plan): number =>
+  Math.max(...plan.persons.map((p) => (p.role === "adult" ? birthYear(p) + p.planningAge : -Infinity)));
 
 const defaultIncrease = (plan: Plan, c: Cashflow) =>
   c.annualIncrease ??
