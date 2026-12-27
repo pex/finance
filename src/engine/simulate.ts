@@ -8,6 +8,7 @@ import { inheritanceTax } from "./tax/inheritance.ts";
 import { annuityTaxableShare, pensionTaxableShare, socialValues, taxValues } from "./tax/values.ts";
 import { ageAtYearEnd, monthAfterAge, monthsInYear, parseMonth, resolveMoment } from "./time.ts";
 import type { NominalEuro, ReturnSeries } from "./types.ts";
+import { adjustExpenses, withdrawalBudget, type WithdrawalState } from "./withdrawal/rules.ts";
 
 /** Yearly values of a person. Flows in prices of the year, stocks at year end. */
 export interface Flows {
@@ -24,6 +25,8 @@ export interface Flows {
   socialInsurance: NominalEuro;
   health: NominalEuro;
   expenses: NominalEuro;
+  /** Expenses before a withdrawal rule raised or cut them. */
+  plannedExpenses: NominalEuro;
   debtService: NominalEuro;
   pensionContributions: NominalEuro;
   savings: NominalEuro;
@@ -80,6 +83,7 @@ const zeroFlows = (): Flows => ({
   socialInsurance: 0,
   health: 0,
   expenses: 0,
+  plannedExpenses: 0,
   debtService: 0,
   pensionContributions: 0,
   savings: 0,
@@ -172,6 +176,7 @@ export function simulate(plan: Plan, returns: ReturnSeries, options: SimulationO
   const equalization = new Map(adults.map((p) => [p.id, 0]));
   const realizedGains = new Map(adults.map((p) => [p.id, 0]));
   const buried = new Set<string>();
+  const withdrawalStates = new Map<string, WithdrawalState>();
 
   let price = 1;
   let taxIndex = 1;
@@ -322,7 +327,8 @@ export function simulate(plan: Plan, returns: ReturnSeries, options: SimulationO
       const works = (m: number) => m < retired && !isLost(p, m);
       const benefitMonths = countMonths(year, (m) => m < retired && isLost(p, m)?.disabilityBenefits === true);
       let deductions = tv.specialExpensesAllowance * taxIndex;
-      let taxable = saleTaxable.get(p.id) ?? 0;
+      let taxable = 0;
+      let oneOffTaxable = saleTaxable.get(p.id) ?? 0;
       let pensionTaxable = 0;
       let hasFullInsurance = false;
 
@@ -405,7 +411,7 @@ export function simulate(plan: Plan, returns: ReturnSeries, options: SimulationO
               const gain = Math.max(0, c.value - c.paid) * (1 - c.source.partialExemption);
               flow.proceeds += c.value;
               const favoured = c.source.startAge >= 62 && start - parseMonth(c.source.contractStart) >= 144;
-              if (favoured) taxable += gain / 2;
+              if (favoured) oneOffTaxable += gain / 2;
               else lumpSumCapital += gain;
             } else {
               c.annuityMonthly = (c.value / 10_000) * c.source.annuityFactor;
@@ -484,7 +490,19 @@ export function simulate(plan: Plan, returns: ReturnSeries, options: SimulationO
       deductions += healthDeductible + Math.min(ruerupPaid, Math.max(0, tv.ruerupMaximum * wageIndex - statutoryTotal));
       taxable += Math.max(0, flow.employment - tv.employeeAllowance * taxIndex);
       taxable += Math.max(0, pensionTaxable - tv.pensionerAllowance * taxIndex);
-      return { p, flow, capitalIncome, taxable: Math.max(0, taxable - deductions), allowance: tv.saverAllowance * taxIndex };
+      return {
+        p,
+        flow,
+        capitalIncome,
+        lumpSumCapital,
+        taxable: Math.max(0, taxable + oneOffTaxable - deductions),
+        regularTaxable: Math.max(0, taxable - deductions),
+        allowance: tv.saverAllowance * taxIndex,
+        /** Everyday expenses, which a withdrawal rule can change. */
+        everyday: 0,
+        /** One-off payments, which a withdrawal rule leaves out of its budget. */
+        exceptional: 0,
+      };
     });
 
     function statutoryDisability(p: Adult, months: number): NominalEuro {
@@ -492,12 +510,16 @@ export function simulate(plan: Plan, returns: ReturnSeries, options: SimulationO
     }
 
     // --- Taxes ----------------------------------------------------------------------------
-    const incomes = facts.map((x) => x.taxable);
-    const taxes = married ? jointTaxShares(incomes, tv, taxIndex) : incomes.map((x) => assessedTax([x], tv, taxIndex));
+    const taxesOn = (incomes: NominalEuro[]) =>
+      married ? jointTaxShares(incomes, tv, taxIndex) : incomes.map((x) => assessedTax([x], tv, taxIndex));
+    const taxes = taxesOn(facts.map((x) => x.taxable));
+    const regularTaxes = taxesOn(facts.map((x) => x.regularTaxable));
     facts.forEach((x, i) => {
       x.flow.incomeTax = taxes[i]!;
       const result = capitalTax(x.capitalIncome, x.allowance);
       x.flow.capitalTax = result.tax;
+      x.exceptional =
+        taxes[i]! - regularTaxes[i]! + result.tax - capitalTax(x.capitalIncome - x.lumpSumCapital, x.allowance).tax + x.flow.inheritanceTax;
       x.allowance = result.allowance;
     });
 
@@ -508,9 +530,11 @@ export function simulate(plan: Plan, returns: ReturnSeries, options: SimulationO
       if (c.direction !== "expense") continue;
       const months = monthsInYear(year, c.start ? at(c.start) : -Infinity, c.end ? at(c.end) : Infinity);
       const amount = c.monthlyAmount * cashflowIndex.get(c.id)! * months;
-      for (const p of living) {
-        const factor = 1 + (c.retirementShare - 1) * retiredShare(p);
-        f(p).expenses += amount * factor * portion(cashflowSplits.get(c.id)!, p, year, survivor);
+      for (const x of facts) {
+        const factor = 1 + (c.retirementShare - 1) * retiredShare(x.p);
+        const own = amount * factor * portion(cashflowSplits.get(c.id)!, x.p, year, survivor);
+        x.flow.expenses += own;
+        x.everyday += own;
       }
     }
     for (const s of sales) {
@@ -519,10 +543,11 @@ export function simulate(plan: Plan, returns: ReturnSeries, options: SimulationO
     }
     for (const e of eventsOf("oneOff")) {
       if (Math.floor(at(e.when) / 12) !== year) continue;
-      for (const p of living) {
-        const amount = e.amount * price * portion(toMap(e.split ?? household.defaultSplit), p, year, 1);
-        if (e.direction === "income") f(p).otherIncome += amount;
-        else f(p).expenses += amount;
+      for (const x of facts) {
+        const amount = e.amount * price * portion(toMap(e.split ?? household.defaultSplit), x.p, year, 1);
+        if (e.direction === "income") x.flow.otherIncome += amount;
+        else x.flow.expenses += amount;
+        x.exceptional += e.direction === "income" ? -amount : amount;
       }
     }
 
@@ -558,15 +583,38 @@ export function simulate(plan: Plan, returns: ReturnSeries, options: SimulationO
       return missing > 1e-6 ? missing : 0;
     };
 
+    const availableOf = (flow: Flows) =>
+      flow.employment + flow.otherIncome + flow.statutoryPension + flow.privatePension + flow.disabilityBenefit +
+      Math.min(0, flow.proceeds) - flow.incomeTax - flow.capitalTax - flow.inheritanceTax - flow.socialInsurance -
+      flow.health - flow.expenses - flow.debtService - flow.pensionContributions;
+    for (const { p, flow } of facts) {
+      realizedGains.set(p.id, 0);
+      if (flow.proceeds > 0) deposit(firstHolding(p.id, "depot"), flow.proceeds);
+      flow.plannedExpenses = flow.expenses;
+    }
+
+    // A withdrawal rule starts with the first full year of retirement. Partners who support each other share one budget.
+    if (household.withdrawal.rule !== "need") {
+      const shared = options.household && household.mutualSupport;
+      for (const group of shared ? [facts] : facts.map((x) => [x])) {
+        if (group.length === 0 || group.some((x) => retirement.get(x.p.id)! > year * 12)) continue;
+        const key = shared ? "household" : group[0]!.p.id;
+        const state = withdrawalStates.get(key) ?? { previous: null };
+        withdrawalStates.set(key, state);
+        const ids = new Set(group.map((x) => x.p.id));
+        const assetsNow = holdings.reduce((s, h) => s + (ids.has(h.owner) && h.source.coversRetirement ? Math.max(0, h.value) : 0), 0);
+        const total = (of: (x: (typeof facts)[number]) => number) => group.reduce((s, x) => s + of(x), 0);
+        const everyday = total((x) => x.everyday);
+        const need = -total((x) => availableOf(x.flow) + x.exceptional);
+        const change = adjustExpenses(everyday, need, withdrawalBudget(household.withdrawal, assetsNow, price, state), household.withdrawal.minimumShare);
+        for (const x of group) x.flow.expenses += change * (everyday > 0 ? x.everyday / everyday : 1 / group.length);
+      }
+    }
+
     const open = new Map<string, NominalEuro>();
     for (const x of facts) {
       const { p, flow } = x;
-      realizedGains.set(p.id, 0);
-      if (flow.proceeds > 0) deposit(firstHolding(p.id, "depot"), flow.proceeds);
-      const available =
-        flow.employment + flow.otherIncome + flow.statutoryPension + flow.privatePension + flow.disabilityBenefit +
-        Math.min(0, flow.proceeds) - flow.incomeTax - flow.capitalTax - flow.inheritanceTax - flow.socialInsurance -
-        flow.health - flow.expenses - flow.debtService - flow.pensionContributions;
+      const available = availableOf(flow);
 
       const plans = plan.positions.flatMap((d) => {
         if (d.kind !== "depot" || d.monthlyContribution === 0) return [];

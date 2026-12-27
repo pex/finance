@@ -75,6 +75,53 @@
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "withdrawal": {
+          "description": "How much is taken from the assets in retirement",
+          "default": {},
+          "type": "object",
+          "properties": {
+            "rule": {
+              "default": "need",
+              "description": "need: as much as the expenses require. fixed: share of the assets at retirement, then constant in real terms. percentage: share of the current assets every year. dynamic: like percentage, with limited yearly changes",
+              "type": "string",
+              "enum": [
+                "need",
+                "fixed",
+                "percentage",
+                "dynamic"
+              ]
+            },
+            "rate": {
+              "default": 0.04,
+              "description": "Share of accounts and depots per year, after tax on sales",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "maxIncrease": {
+              "default": 0.05,
+              "description": "dynamic: largest real increase over the previous year",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "maxDecrease": {
+              "default": 0.025,
+              "description": "dynamic: largest real decrease from the previous year",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "minimumShare": {
+              "default": 0.7,
+              "description": "Share of everyday expenses that no rule may cut",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "additionalProperties": false
         }
       },
       "required": [

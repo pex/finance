@@ -17,7 +17,14 @@
     "maritalStatus": "unmarried",
     "mutualSupport": true,
     "surplusTo": "account",
-    "survivorExpenseShare": 0.4
+    "survivorExpenseShare": 0.4,
+    "withdrawal": {
+      "rule": "need",
+      "rate": 0.04,
+      "maxIncrease": 0.05,
+      "maxDecrease": 0.025,
+      "minimumShare": 0.7
+    }
   },
   "persons": [
     {
@@ -786,6 +793,42 @@
           "year": 2028
         }
       ]
+    },
+    {
+      "id": "withdraw-fixed",
+      "name": "Feste Entnahme, 4 % zu Beginn",
+      "scope": "household",
+      "overrides": [
+        {
+          "target": "household.withdrawal.rule",
+          "value": "fixed"
+        }
+      ],
+      "events": []
+    },
+    {
+      "id": "withdraw-percentage",
+      "name": "Jedes Jahr 4 % des Vermögens",
+      "scope": "household",
+      "overrides": [
+        {
+          "target": "household.withdrawal.rule",
+          "value": "percentage"
+        }
+      ],
+      "events": []
+    },
+    {
+      "id": "withdraw-dynamic",
+      "name": "4 % im Jahr mit Grenzen",
+      "scope": "household",
+      "overrides": [
+        {
+          "target": "household.withdrawal.rule",
+          "value": "dynamic"
+        }
+      ],
+      "events": []
     }
   ]
 }

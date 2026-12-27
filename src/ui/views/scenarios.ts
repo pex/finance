@@ -1,8 +1,10 @@
 import type { Context } from "../main.ts";
-import { formatPlan, planSchema, type Plan } from "../../schema.ts";
+import type { Simulation } from "../../engine/montecarlo.ts";
+import { formatPlan, planSchema, WITHDRAWAL_RULES, type Plan } from "../../schema.ts";
 import { chart } from "../chart.ts";
 import { h } from "../dom.ts";
 import { euro, pct, thousands } from "../format.ts";
+import { RULE_LABELS } from "../labels.ts";
 import * as M from "../model.ts";
 import { baseSimulation, simulateInWorker, type Job } from "../simulation.ts";
 
@@ -15,7 +17,10 @@ interface Slider {
   read: (plan: Plan) => number;
   text: (value: number) => string;
   overrides: (value: number) => M.Overrides;
+  /** Only shown with a withdrawal rule. */
+  ruleOnly?: boolean;
 }
+type Rule = (typeof WITHDRAWAL_RULES)[number];
 
 export function scenariosView({ plan, who, replacePlan }: Context): Node[] {
   const child = M.isChild(plan, who);
@@ -29,11 +34,16 @@ export function scenariosView({ plan, who, replacePlan }: Context): Node[] {
 
   let active: string[] = [];
   const adjusted = new Map<string, number>();
+  let rule: Rule | null = null;
 
   const assumption = (id: string) => (p: Plan) => p.assumptions.find((a) => a.id === id)!.value;
   const assumptionSlider = (id: string, name: string, min: number, max: number): Slider => ({
     key: id, name, min, max, step: 0.005, read: assumption(id), text: pct,
     overrides: (value) => [{ target: `assumptions.${id}.value`, value }],
+  });
+  const withdrawalSlider = (key: "rate" | "minimumShare", name: string, min: number, max: number, step: number): Slider => ({
+    key: `withdrawal-${key}`, name, min, max, step, ruleOnly: true, read: (p) => p.household.withdrawal[key], text: pct,
+    overrides: (value) => [{ target: `household.withdrawal.${key}`, value }],
   });
   const sliders: Slider[] = [
     ...(child ? [] : adults.map((a): Slider => ({
@@ -50,12 +60,24 @@ export function scenariosView({ plan, who, replacePlan }: Context): Node[] {
           ? [{ target: `cashflows.${c.id}.retirementShare`, value: Math.min(2, Math.round(c.retirementShare * value * 1000) / 1000) }]
           : []),
     }]),
+    ...(child ? [] : [
+      withdrawalSlider("rate", "Entnahme im Jahr", 0.01, 0.1, 0.0025),
+      withdrawalSlider("minimumShare", "Mindestbedarf", 0.4, 1, 0.05),
+    ]),
     assumptionSlider("return-equity", `Rendite Aktien ${plan.assumptions.find((a) => a.id === "return-equity")!.basis === "real" ? "nach Inflation" : ""}`.trim(), -0.02, 0.1),
     assumptionSlider("inflation", "Inflation", 0, 0.1),
   ];
 
   const current = (id = "variante", name = "Variante") =>
-    M.mergeScenario(plan, active, sliders.flatMap((s) => (adjusted.has(s.key) ? s.overrides(adjusted.get(s.key)!) : [])), id, name, scope);
+    M.mergeScenario(plan, active, [
+      ...(rule ? [{ target: "household.withdrawal.rule", value: rule }] : []),
+      ...sliders.flatMap((s) => (adjusted.has(s.key) ? s.overrides(adjusted.get(s.key)!) : [])),
+    ], id, name, scope);
+  const unchanged = () => active.length === 0 && adjusted.size === 0 && rule === null;
+  const clear = () => {
+    adjusted.clear();
+    rule = null;
+  };
 
   // --- Templates ---------------------------------------------------------------------
   const outcome = (p: Plan) => {
@@ -65,7 +87,7 @@ export function scenariosView({ plan, who, replacePlan }: Context): Node[] {
   };
   const buttons = presets.map((s) => ({
     id: s.id,
-    button: h("button", { class: "preset", "aria-pressed": "false", onclick: () => { active = M.toggleScenario(plan, active, s.id); adjusted.clear(); update(); } },
+    button: h("button", { class: "preset", "aria-pressed": "false", onclick: () => { active = M.toggleScenario(plan, active, s.id); clear(); update(); } },
       h("span", {}, s.name), h("strong", {}, outcome(M.applyScenario(plan, s)))),
   }));
 
@@ -79,6 +101,12 @@ export function scenariosView({ plan, who, replacePlan }: Context): Node[] {
     return { slider: s, text, input, element: h("label", { class: "control" }, h("span", {}, h("span", {}, s.name), text), input, h("small", {}, `Basisplan ${s.text(s.read(plan))}`)) };
   });
 
+  const ruleDetail = h("small", {});
+  const ruleSelect = h("select", { onchange: (e: Event) => { rule = (e.target as HTMLSelectElement).value as Rule; update(); } },
+    ...WITHDRAWAL_RULES.map((r) => h("option", { value: r }, RULE_LABELS[r].name)));
+  const ruleControl = h("label", { class: "control" }, h("span", {}, "Entnahme im Ruhestand"), ruleSelect, ruleDetail);
+  const ruleAt = controls.findIndex((c) => c.slider.ruleOnly);
+
   const comparison = h("section", { class: "card compare", "aria-label": "Vergleich", "aria-live": "off" });
   const earliestCells = new Map<string, HTMLElement>();
   let pending: ReturnType<typeof setTimeout> | undefined;
@@ -88,7 +116,11 @@ export function scenariosView({ plan, who, replacePlan }: Context): Node[] {
   function update(): void {
     for (const b of buttons) b.button.setAttribute("aria-pressed", String(active.includes(b.id)));
     const variant = M.applyScenario(plan, current());
+    const variantRule = variant.household.withdrawal.rule;
+    ruleSelect.value = variantRule;
+    ruleDetail.textContent = RULE_LABELS[variantRule].detail;
     for (const c of controls) {
+      c.element.hidden = c.slider.ruleOnly === true && variantRule === "need";
       const value = adjusted.get(c.slider.key) ?? c.slider.read(variant);
       c.input.value = String(value);
       c.text.textContent = c.slider.text(value);
@@ -101,7 +133,7 @@ export function scenariosView({ plan, who, replacePlan }: Context): Node[] {
   function compare(variant: Plan): void {
     const rows = M.project(variant, view);
     const m = M.metrics(variant, view);
-    const same = active.length === 0 && adjusted.size === 0;
+    const same = unchanged();
     const value = (r: M.Row) => ({ year: r.year, value: M.curveValue(r, child) });
     const headline = same
       ? "Die Variante entspricht dem Basisplan."
@@ -113,6 +145,8 @@ export function scenariosView({ plan, who, replacePlan }: Context): Node[] {
     const body: HTMLElement[] = [];
     const baseSafety = h("span", {}, "…");
     const safety = h("span", {}, "…");
+    const baseLean = h("span", {}, "…");
+    const lean = h("span", {}, "…");
     earliestCells.clear();
     if (child) body.push(line("Depot mit 18", thousands(M.childAt18(plan, who)?.value ?? 0), thousands(M.childAt18(variant, who)?.value ?? 0)));
     else {
@@ -120,13 +154,17 @@ export function scenariosView({ plan, who, replacePlan }: Context): Node[] {
         line("Vermögen bei Rentenbeginn", money(baseMetrics.assetsAtRetirement, thousands), money(m.assetsAtRetirement, thousands)),
         line("Lücke im Monat", money(baseMetrics.monthlyGap), money(m.monthlyGap)),
         line("Das Geld reicht", M.reachText(baseMetrics), M.reachText(m)),
+        line("Alltag im knappsten Rentenjahr", M.leanestText(baseMetrics), M.leanestText(m)),
       );
       for (const a of adults.filter((x) => who === "all" || x.id === who)) {
         const cell = h("span", {}, "…");
         earliestCells.set(a.id, cell);
         body.push(line(`Rente ${a.name} frühestens`, baseEarliest(a.id), cell));
       }
-      body.push(h("tr", {}, h("th", { scope: "row" }, "Reicht in der Simulation"), h("td", {}, baseSafety), h("td", {}, safety)));
+      body.push(
+        h("tr", {}, h("th", { scope: "row" }, "Reicht in der Simulation"), h("td", {}, baseSafety), h("td", {}, safety)),
+        h("tr", {}, h("th", { scope: "row" }, "Knappstes Jahr in der Simulation"), h("td", {}, baseLean), h("td", {}, lean)),
+      );
     }
     comparison.replaceChildren(
       h("h2", {}, headline),
@@ -138,13 +176,18 @@ export function scenariosView({ plan, who, replacePlan }: Context): Node[] {
     clearTimeout(pending);
     job?.cancel();
     job = undefined;
-    const showSafety = (cell: HTMLElement, result: Promise<{ successes: number; runs: number }>) =>
-      result.then((s) => (cell.textContent = `${M.outOf100(s)} von 100`)).catch(() => (cell.textContent = "–"));
-    if (!child) void showSafety(baseSafety, baseSimulation(plan, who));
+    const showSafety = (cell: HTMLElement, leanCell: HTMLElement, result: Promise<Simulation>) =>
+      result
+        .then((s) => {
+          cell.textContent = `${M.outOf100(s)} von 100`;
+          leanCell.textContent = s.leanest ? `${Math.round(s.leanest.median * 100)} % des Plans` : "–";
+        })
+        .catch(() => (cell.textContent = leanCell.textContent = "–"));
+    if (!child) void showSafety(baseSafety, baseLean, baseSimulation(plan, who));
     pending = setTimeout(() => {
       if (!child && comparison.isConnected) {
         if (!same) job = simulateInWorker(variant, view);
-        void showSafety(safety, job?.result ?? baseSimulation(plan, who));
+        void showSafety(safety, lean, job?.result ?? baseSimulation(plan, who));
       }
       for (const [id, cell] of earliestCells) cell.textContent = M.earliestText(variant, M.adultsOf(variant).find((p) => p.id === id)!);
     }, 250);
@@ -161,8 +204,8 @@ export function scenariosView({ plan, who, replacePlan }: Context): Node[] {
   const message = h("p", { class: "muted small", role: "status" }, "Speichern lädt eine neue Plandatei herunter. Die bisherige bleibt unverändert.");
   const save = () => {
     const name = nameInput.value.trim();
-    if (!name || (active.length === 0 && adjusted.size === 0)) {
-      message.textContent = name ? "Wähle zuerst eine Vorlage oder verschiebe einen Regler." : "Gib dem Szenario einen Namen.";
+    if (!name || unchanged()) {
+      message.textContent = name ? "Wähle zuerst eine Vorlage oder ändere einen Wert." : "Gib dem Szenario einen Namen.";
       if (!name) nameInput.focus();
       return;
     }
@@ -188,12 +231,14 @@ export function scenariosView({ plan, who, replacePlan }: Context): Node[] {
       comparison,
       h("section", { class: "card adjust", "aria-label": "Variante anpassen" },
         h("h2", {}, "Variante anpassen"),
-        ...controls.map((c) => c.element),
+        ...controls.slice(0, Math.max(0, ruleAt)).map((c) => c.element),
+        !child && ruleControl,
+        ...controls.slice(Math.max(0, ruleAt)).map((c) => c.element),
         h("label", { class: "field", for: "scenario-name" }, "Name des Szenarios", nameInput),
         h("div", { class: "actions" },
           h("button", { class: "button primary", onclick: save }, "Szenario speichern"),
-          h("button", { class: "button", onclick: () => { active = []; adjusted.clear(); update(); } }, "Zurücksetzen")),
+          h("button", { class: "button", onclick: () => { active = []; clear(); update(); } }, "Zurücksetzen")),
         message)),
-    h("p", { class: "muted small" }, `Die Simulation rechnet ${(plan.simulation?.runs ?? 1000).toLocaleString("de-DE")} Verläufe mit schwankenden Renditen und schwankender Inflation. Basisplan und Variante erleben dieselben Verläufe.`),
+    h("p", { class: "muted small" }, `Die Simulation rechnet ${(plan.simulation?.runs ?? 1000).toLocaleString("de-DE")} Verläufe mit schwankenden Renditen und schwankender Inflation. Basisplan und Variante erleben dieselben Verläufe. Beim knappsten Jahr zählt der mittlere Verlauf. Mit einer Entnahmeregel heißt „reicht“, dass der Mindestbedarf gedeckt ist.`),
   ];
 }
