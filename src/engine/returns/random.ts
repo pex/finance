@@ -2,9 +2,16 @@ import type { AssetClass, Plan, VolatilityId } from "../../schema.ts";
 import type { ReturnSeries, YearReturns } from "../types.ts";
 import { nominalReturns, plannedInflation } from "./fixed.ts";
 
-/** Used where the plan has no value of its own. Standard deviation per year, for inflation of the yearly surprise. */
+/**
+ * Used where the plan has no value of its own. Standard deviation per year, for inflation of the yearly surprise.
+ * Measured, sources also in src/ui/labels.ts:
+ * - Equity: 0.204, log changes of German share prices from December to December, 1960 to 2025.
+ *   OECD via FRED, series SPASTT01DEM661N. A single country usually moves more than a global fund.
+ * - Inflation: 0.012, what is left after the persistence below. World Bank via FRED, series FPCPITOTLZGDEU.
+ * The others are own assumptions.
+ */
 export const DEFAULT_VOLATILITY: Record<VolatilityId, number> = {
-  "volatility-equity": 0.17,
+  "volatility-equity": 0.2,
   "volatility-bonds": 0.06,
   "volatility-cash": 0.01,
   "volatility-property": 0.1,
@@ -12,8 +19,8 @@ export const DEFAULT_VOLATILITY: Record<VolatilityId, number> = {
   "volatility-inflation": 0.012,
 };
 
-/** Share of an inflation surprise that carries over to the next year. Germany 1960 to 2025: 0.77 (World Bank via FRED). */
-const INFLATION_PERSISTENCE = 0.77;
+/** Share of an inflation surprise that carries over to the next year. Germany 1960 to 2025: 0.77 (World Bank via FRED, series FPCPITOTLZGDEU). */
+export const INFLATION_PERSISTENCE = 0.77;
 
 /** How strongly each class moves with equity markets and with inflation surprises. Own assumptions. */
 const LOADINGS: Record<AssetClass, { market: number; inflation: number }> = {
@@ -24,6 +31,12 @@ const LOADINGS: Record<AssetClass, { market: number; inflation: number }> = {
   business: { market: 0.5, inflation: 0 },
 };
 const CLASSES = Object.keys(LOADINGS) as AssetClass[];
+
+/** Correlation of the yearly draws of a class with those of equity or with the inflation surprise. */
+export function correlation(c: AssetClass, other: "equity" | "inflation"): number {
+  const a = LOADINGS[c];
+  return other === "inflation" ? a.inflation : a.market * LOADINGS.equity.market + a.inflation * LOADINGS.equity.inflation;
+}
 
 export const volatility = (plan: Plan, id: VolatilityId): number =>
   plan.assumptions.find((a) => a.id === id)?.value ?? DEFAULT_VOLATILITY[id];

@@ -71,6 +71,11 @@ out: the partner's money, and house and company unless sold.
   per year. `simulation.seed` and `simulation.runs` in the plan change the draws, the same seed gives the same result.
 - The assumed return is the median path. Yearly fluctuations are log-normal, their size comes from the optional
   assumptions `volatility-*`. Defaults and correlations are in `src/engine/returns/random.ts`.
+- Measured are the fluctuation of equity (20 %, German share prices 1960 to 2025, OECD via FRED, series
+  [SPASTT01DEM661N](https://fred.stlouisfed.org/data/SPASTT01DEM661N)) and the size and persistence of inflation surprises
+  (World Bank via FRED, series [FPCPITOTLZGDEU](https://fred.stlouisfed.org/data/FPCPITOTLZGDEU)). A global fund usually
+  fluctuates somewhat less than German shares. All other fluctuations, the correlations and the mean returns are assumed.
+- The app marks these inputs by the words "Gemessen" and "Annahme" in `source`.
 - Inflation surprises carry over to the following years, as in German data since 1960.
 - A plan and its variants face the same random paths, so differences come from the plan and not from chance.
 - No historical returns are included: the usual long-term data set forbids commercial use and requires the same license.

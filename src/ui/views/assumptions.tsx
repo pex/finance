@@ -1,5 +1,5 @@
 import { createSignal, For } from "solid-js";
-import { categories, type Category, type CategoryId, type Mark } from "../categories.ts";
+import { categories, type Category, type CategoryId, type Mark, type Origin } from "../categories.ts";
 import { day } from "../format.ts";
 import { SIMPLIFICATIONS } from "../labels.ts";
 import type { ViewProps } from "../main.tsx";
@@ -10,6 +10,8 @@ const MARKS: Record<Mark, { tag: string; count: (n: number) => string }> = {
   estimated: { tag: "Geschätzt", count: (n) => `${n} geschätzt` },
   stale: { tag: "Älter als ein Jahr", count: (n) => `${n} älter als ein Jahr` },
 };
+
+const ORIGINS: Record<Origin, string | null> = { measured: "Gemessen", assumed: "Angenommen", stated: null };
 
 /** Categories the reader opened. Kept while the page is open, also when switching between persons. */
 const [opened, setOpened] = createSignal<readonly CategoryId[]>([]);
@@ -47,11 +49,12 @@ function CategoryCard({ category }: { category: Category }) {
           {(g) => (
             <section id={`group-${g.id}`} tabindex={-1}>
               <h3>{g.title}</h3>
+              {g.note && <p class="muted small">{g.note}</p>}
               <dl class="lines">
                 <For each={g.lines}>
                   {(l) => (
                     <div>
-                      <dt>{l.name} <For each={l.marks}>{(m) => <span class={["tag", m]}>{MARKS[m].tag}</span>}</For>{l.detail && <span class="muted small">{l.detail}</span>}</dt>
+                      <dt>{l.name} <For each={l.marks}>{(m) => <span class={["tag", m]}>{MARKS[m].tag}</span>}</For>{l.origin && ORIGINS[l.origin] && <span class={["tag", l.origin]}>{ORIGINS[l.origin]}</span>}{l.detail && <span class="muted small">{l.detail}</span>}</dt>
                       <dd>{l.value}</dd>
                     </div>
                   )}

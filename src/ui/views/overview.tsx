@@ -1,4 +1,5 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
+import { simulationBasis } from "../categories.ts";
 import type { Plan } from "../../schema.ts";
 import type { Simulation } from "../../engine/montecarlo.ts";
 import { ageAtYearEnd } from "../../engine/time.ts";
@@ -192,6 +193,8 @@ function Safety(props: { plan: Plan; who: string; simulation: Simulation; horizo
         ]}
         height={280} />
       <Legend items={[{ mark: "line", name: "Mittlerer Verlauf" }, { mark: "band", name: "50 von 100 Fällen" }, { mark: "band wide", name: "80 von 100 Fällen" }]} />
+      <For each={simulationBasis(props.plan)}>{(b) => <p class="small"><strong>{b.title}:</strong> {b.text}</p>}</For>
+      <p class="small"><a href="#annahmen/volatility">Alle Werte mit Quelle</a></p>
     </>
   );
 }

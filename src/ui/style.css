@@ -253,6 +253,8 @@ h3 { margin: 0; font-size: 16px; font-weight: 600; color: var(--blue); }
 .category-body section.target { background: #fff8e0; box-shadow: 0 -10px 0 10px #fff8e0; border-radius: 4px; outline: none; }
 .tag { display: inline-block; padding: 1px 10px; border-radius: 12px; font-size: 14px; font-weight: 600; white-space: nowrap; background: #fff0c4; color: #5f4300; }
 .tag.missing { background: #fbdcd0; color: #7d2a0d; }
+.tag.measured { background: #d5eedd; color: #17512c; }
+.tag.assumed { background: #e6ebf2; color: #34465e; }
 .card .lines { gap: 0; }
 .card .lines > div { justify-content: space-between; align-items: flex-start; gap: 16px; padding: 12px 0; }
 .card .lines > div + div { border-top: 1px solid var(--line); }
