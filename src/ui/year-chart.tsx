@@ -5,7 +5,7 @@ import { Chart, chartScales, MARGIN_BOTTOM, MARGIN_LEFT, topOf, yearsOf, type Ch
 import { between, type Frame } from "./glide.ts";
 import type { Milestone } from "./model.ts";
 import { Chevron, createWidth } from "./parts.tsx";
-import { Timeline } from "./timeline.tsx";
+import { Timeline, type MoveEvent } from "./timeline.tsx";
 
 /** A finger has to move this far sideways before it picks a year. Otherwise scrolling past the curve would change it. */
 const DRAG = 6;
@@ -46,7 +46,7 @@ function createGlide(target: () => Frame): () => Frame {
 }
 
 /** The curve picks a year by click or drag. The slider below does the same for keyboards and screen readers. */
-export function YearChart(props: ChartProps & { events: Milestone[]; year: number; sign: Sign; compact?: boolean; onYear: (year: number) => void }) {
+export function YearChart(props: ChartProps & { events: Milestone[]; year: number; sign: Sign; compact?: boolean; onYear: (year: number) => void; onMove?: MoveEvent }) {
   const [width, measure] = createWidth();
   const [preview, setPreview] = createSignal<number | null>(null);
   /** Where the sign stays while its arrows are used, so that they do not move away from the pointer. */
@@ -148,7 +148,7 @@ export function YearChart(props: ChartProps & { events: Milestone[]; year: numbe
         <div class="pick" style={{ left: `${MARGIN_LEFT}px` }} onPointerDown={down} onPointerMove={move} onPointerCancel={() => { start = null; }}
           onPointerLeave={() => setPreview(null)} onClick={(e) => pick(yearAt(e))} />
       </div>
-      <Timeline compact={props.compact} events={props.events} first={first()} last={last()} year={props.year} onYear={pick}
+      <Timeline compact={props.compact} onMove={props.onMove} events={props.events} first={first()} last={last()} year={props.year} onYear={pick}
         valueText={props.sign.values.map((v) => [v.name, v.text].filter(Boolean).join(" ")).join(", ")} />
     </div>
   );
