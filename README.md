@@ -67,7 +67,7 @@ a shortfall. "Die Renten laufen weiter" needs a pension in all of these years. T
 out: the partner's money, and house and company unless sold.
 
 ## Simulation
-- 1,000 random paths of returns and inflation, in a web worker. The result is how often the money lasts, plus percentiles
+- 1,000 random paths of returns and inflation, shared out among web workers. The result is how often the money lasts, plus percentiles
   per year. `simulation.seed` and `simulation.runs` in the plan change the draws, the same seed gives the same result.
 - The assumed return is the median path. Yearly fluctuations are log-normal, their size comes from the optional
   assumptions `volatility-*`. Defaults and correlations are in `src/engine/returns/random.ts`.

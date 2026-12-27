@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, onCleanup, Show, type Element } from "solid-js";
+import { createMemo, createSignal, For, onCleanup, Show, untrack, type Element } from "solid-js";
 import type { Simulation } from "../../engine/montecarlo.ts";
 import { formatPlan, planSchema, WITHDRAWAL_RULES, type Plan } from "../../schema.ts";
 import { compareYear, yearSign, yearTitle } from "../cards.ts";
@@ -7,7 +7,7 @@ import { RULE_LABELS } from "../labels.ts";
 import type { ViewProps } from "../main.tsx";
 import * as M from "../model.ts";
 import { SimulationFailed, Waiting } from "../parts.tsx";
-import { baseSimulation, halfOf, simulateInWorker } from "../simulation.ts";
+import { baseSimulation, finishedSimulation, halfOf, roughPeak, simulateVariant } from "../simulation.ts";
 import { byTopic, effectText, oddsText } from "../scenarios.ts";
 import { StatusIcon, StatusLegend, StatusTag } from "../status.tsx";
 import { SpreadSwitch, spreadShown, YearChart } from "../year-chart.tsx";
@@ -36,8 +36,8 @@ interface Choice {
 }
 const NOTHING: Choice = { active: [], adjusted: {}, rule: null };
 
-/** The search for the earliest retirement and the simulation run the plan many times, so they wait until the slider rests. */
-const REST = 250;
+/** Both run the plan many times, so they wait until the slider rests. The search blocks the page, so it waits longer. */
+const REST = { simulation: 80, earliest: 250 };
 
 export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewProps) {
   const child = M.isChild(plan, who);
@@ -113,7 +113,7 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
   ]);
 
   // --- Calculations that take a while ----------------------------------------------------
-  const whenResting = <T,>(run: () => T | Promise<T>): Promise<T> =>
+  const whenResting = <T,>(rest: number, run: () => T | Promise<T>): Promise<T> =>
     new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         try {
@@ -121,7 +121,7 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
         } catch (error) {
           reject(error);
         }
-      }, REST);
+      }, rest);
       onCleanup(() => clearTimeout(timer));
     });
   const simulation = createMemo(() => {
@@ -132,27 +132,34 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
       outdated = true;
       cancel();
     });
-    return whenResting(async () => {
-      const job = unchanged ? { result: baseSimulation(plan, who), cancel } : simulateInWorker(p, view);
-      cancel = job.cancel;
-      const result = await job.result;
+    const show = (result: Simulation) => {
       if (!outdated) setSimulated({ of: p, unchanged, simulation: result });
       return result;
+    };
+    if (unchanged) return Promise.resolve(baseSimulation(plan, who)).then(show);
+    return whenResting(REST.simulation, () => {
+      const job = simulateVariant(p, view);
+      cancel = job.cancel;
+      return job.result.then(show);
     });
   }, { lazy: true });
   const planSimulation = createMemo(() => (attempt(), baseSimulation(plan, who)), { lazy: true });
+  const known = finishedSimulation(plan, who);
   /** The last finished simulation. After a change its band stays, paler, until the next one is done. */
-  const [simulated, setSimulated] = createSignal<{ of: Plan; unchanged: boolean; simulation: Simulation } | null>(null);
+  const [simulated, setSimulated] = createSignal<{ of: Plan; unchanged: boolean; simulation: Simulation } | null>(known && { of: untrack(variant), unchanged: true, simulation: known });
   const isCurrent = () => simulated()?.of === variant();
   const half = createMemo(() => { const s = spreadShown() ? simulated() : null; return s && halfOf(s.simulation); });
   const bands = () => {
     const points = half();
     return points ? [{ fill: `${simulated()!.unchanged ? "#A9CDEE" : "#F2BFA3"}${isCurrent() ? "" : "80"}`, points }] : [];
   };
+  /** Until the first band is there, the scale leaves room for it. */
+  const expected = known || !untrack(spreadShown) ? 0 : roughPeak(plan, who);
+  const reserve = () => (spreadShown() && !simulated() ? expected : 0);
   const range = () => (isCurrent() ? half()?.find((p) => p.year === year()) : undefined);
   const earliest = createMemo(() => {
     const p = variant();
-    return whenResting(() => new Map(M.adultsOf(p).map((a) => [a.id, M.earliestText(p, a)])));
+    return whenResting(REST.earliest, () => new Map(M.adultsOf(p).map((a) => [a.id, M.earliestText(p, a)])));
   }, { lazy: true });
   const safetyText = (s: Simulation) => `${M.outOf100(s)} von 100`;
   const leanText = (s: Simulation) => (s.leanest ? `${Math.round(s.leanest.median * 100)} %` : "–");
@@ -248,7 +255,7 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
           <section class="card compare" aria-label="Vergleich">
             <div class="result-line"><h2 class="result">{headline()}</h2><SpreadSwitch /></div>
             <p class="effect" role="status">{same() ? "Wähle ein Szenario, um die Wirkung zu sehen." : effectText(who, { plan, metrics: baseMetrics, rows: base }, { plan: variant(), metrics: m(), rows: rows() })}{!same() && !child && <> <Later>{oddsText(planSimulation(), simulation())}</Later></>}</p>
-            <YearChart label={headline()} line={base.map(value)} variant={same() ? undefined : rows().map(value)} bands={bands()} height={230} compact
+            <YearChart label={headline()} line={base.map(value)} variant={same() ? undefined : rows().map(value)} bands={bands()} reserve={reserve()} height={230} compact
               year={year()} sign={yearSign(variant(), who, baseRow(), same() ? undefined : { variant: variantRow() }, range())} events={events()} onYear={setPicked} />
           </section>
           <section class="card compare" aria-labelledby="adjust-title">

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { project } from "../src/engine/index.ts";
-import { runSimulation } from "../src/engine/montecarlo.ts";
+import { runSimulation, simulateRuns, summarize } from "../src/engine/montecarlo.ts";
 import { fixedReturns } from "../src/engine/returns/fixed.ts";
 import { normals, randomReturns } from "../src/engine/returns/random.ts";
 import { VOLATILITY_ASSUMPTIONS, type Plan } from "../src/schema.ts";
@@ -62,6 +62,13 @@ describe("simulation", () => {
   it("gives the same result for the same seed", () => {
     expect(runSimulation(example(), undefined, few)).toEqual(runSimulation(example(), undefined, few));
     expect(runSimulation(example(), undefined, { ...few, seed: 2 })).not.toEqual(runSimulation(example(), undefined, few));
+  });
+
+  it("gives the same result in parts, and for all persons at once", () => {
+    const plan = example();
+    const views = [{ type: "household" } as const, ...plan.persons.map((p) => ({ type: "person" as const, id: p.id }))];
+    const parts = [[0, 30], [30, 100]].map(([from, to]) => simulateRuns(plan, views, { seed: 1, from: from!, to: to! }));
+    views.forEach((view, i) => expect(summarize(plan, parts.map((p) => p[i]!))).toEqual(runSimulation(plan, view, few)));
   });
 
   it("collapses to the fixed projection without volatility", () => {

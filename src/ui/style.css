@@ -176,7 +176,6 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; background: var(--sky
   .bar > div, .flow-row i { transition: width 0.3s ease-out; }
   .variant-curve { transition: opacity 0.2s; }
   @supports (d: path("M0 0")) {
-    .variant-curve path { transition: d 0.4s ease-out; }
     .sankey .stream { transition: d 0.3s ease-out, opacity 0.15s; }
     .sankey svg rect { transition: y 0.3s ease-out, height 0.3s ease-out; }
     .sankey svg text { transition: transform 0.3s ease-out; }
