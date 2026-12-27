@@ -73,7 +73,7 @@ export function Assumptions({ plan, who }: ViewProps) {
   const allOpen = () => all.every((c) => opened().includes(c.id));
   return (
     <>
-      <section class="hero last-tab assumptions-head">
+      <section class="hero assumptions-head">
         <div><h1>Annahmen</h1><p class="soft">Stand {day(plan.household.asOf)}. Die Werte stehen in der Plandatei und werden dort geändert.</p></div>
         <button class="button" onClick={() => setOpened(allOpen() ? [] : all.map((c) => c.id))}>{allOpen() ? "Alle zuklappen" : "Alle aufklappen"}</button>
       </section>
