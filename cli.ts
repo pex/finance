@@ -72,6 +72,7 @@ function keyFigures(plan: Plan): [string, string][] {
       [`${name}: assets at retirement`, m.assetsAtRetirement === null ? "–" : euro.format(m.assetsAtRetirement)],
       [`${name}: monthly gap in retirement`, m.monthlyGap === null ? "–" : euro.format(m.monthlyGap)],
       [`${name}: leanest retirement year`, m.leanest === null ? "–" : `${Math.round(m.leanest.share * 100)} % of plan`],
+      [`${name}: money gets tight from`, m.tightFrom === null ? "–" : `${m.tightFrom}`],
       [`${name}: money lasts until`, m.lastsUntil === null ? `at least ${m.endYear}` : `${m.lastsUntil}`],
     ];
   });

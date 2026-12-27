@@ -6,6 +6,7 @@ import { h } from "../dom.ts";
 import { euro, pct, thousands } from "../format.ts";
 import { RULE_LABELS } from "../labels.ts";
 import * as M from "../model.ts";
+import { statusLegend, statusTag } from "../status.ts";
 import { baseSimulation, simulateInWorker, type Job } from "../simulation.ts";
 
 interface Slider {
@@ -79,14 +80,15 @@ export function scenariosView({ plan, who, replacePlan }: Context): Node[] {
   };
 
   // --- Templates ---------------------------------------------------------------------
-  const outcome = (p: Plan) => {
-    if (child) return `${thousands(M.childAt18(p, who)?.value ?? 0)} mit 18`;
-    return M.reachSentence(p, who, M.metrics(p, view), "Reicht");
+  const outcome = (p: Plan): Node[] => {
+    if (child) return [h("strong", {}, `${thousands(M.childAt18(p, who)?.value ?? 0)} mit 18`)];
+    const m = M.metrics(p, view);
+    return [h("span", { class: "outcome" }, statusTag(M.statusOf(m)), h("strong", {}, M.statusDetail(p, who, m)))];
   };
   const buttons = presets.map((s) => ({
     id: s.id,
     button: h("button", { class: "preset", "aria-pressed": "false", onclick: () => { active = M.toggleScenario(plan, active, s.id); clear(); update(); } },
-      h("span", {}, s.name), h("strong", {}, outcome(M.applyScenario(plan, s)))),
+      h("span", {}, s.name), ...outcome(M.applyScenario(plan, s))),
   }));
 
   // --- Sliders -------------------------------------------------------------------------
@@ -136,9 +138,9 @@ export function scenariosView({ plan, who, replacePlan }: Context): Node[] {
     const headline = same
       ? "Die Variante entspricht dem Basisplan."
       : child ? `Dann sind es mit 18 etwa ${thousands(M.childAt18(variant, who)?.value ?? 0)}.` : M.reachSentence(variant, who, m, "Dann reicht das Geld") + ".";
-    const graph = chart({ label: headline, line: base.map(value), variant: same ? undefined : rows.map(value), height: 340 });
+    const graph = chart({ label: headline, line: base.map(value), variant: same ? undefined : rows.map(value), events: child ? [] : M.statusEvents(m), height: 340 });
 
-    const line = (name: string, a: string, b: string | HTMLElement) => h("tr", {}, h("th", { scope: "row" }, name), h("td", {}, a), h("td", {}, b));
+    const line = (name: string, a: string | HTMLElement, b: string | HTMLElement) => h("tr", {}, h("th", { scope: "row" }, name), h("td", {}, a), h("td", {}, b));
     const money = (n: number | null, f = euro) => (n === null ? "–" : f(n));
     const body: HTMLElement[] = [];
     const baseSafety = h("span", {}, "…");
@@ -151,6 +153,7 @@ export function scenariosView({ plan, who, replacePlan }: Context): Node[] {
       body.push(
         line("Vermögen bei Rentenbeginn", money(baseMetrics.assetsAtRetirement, thousands), money(m.assetsAtRetirement, thousands)),
         line("Lücke im Monat", money(baseMetrics.monthlyGap), money(m.monthlyGap)),
+        line("Trägt es durch die Rente?", statusTag(M.statusOf(baseMetrics)), statusTag(M.statusOf(m))),
         line("Das Geld reicht", M.reachText(plan, who, baseMetrics), M.reachText(variant, who, m)),
         line("Alltag im knappsten Rentenjahr", M.leanestText(baseMetrics), M.leanestText(m)),
       );
@@ -224,7 +227,8 @@ export function scenariosView({ plan, who, replacePlan }: Context): Node[] {
       h("p", { class: "soft" }, who === "all"
         ? "Gerechnet für den ganzen Haushalt. Vorlagen lassen sich kombinieren."
         : `Gerechnet nur für ${M.personName(plan, who)}. Vorlagen lassen sich kombinieren.`),
-      h("div", { class: "presets", role: "group", "aria-label": "Vorlagen" }, ...buttons.map((b) => b.button))),
+      h("div", { class: "presets", role: "group", "aria-label": "Vorlagen" }, ...buttons.map((b) => b.button)),
+      !child && statusLegend()),
     h("div", { class: "split" },
       comparison,
       h("section", { class: "card adjust", "aria-label": "Variante anpassen" },

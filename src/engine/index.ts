@@ -69,9 +69,18 @@ export interface Metrics {
   /** Last year without a shortfall. null means the money lasts until the end of the projection. */
   lastsUntil: number | null;
   endYear: number;
+  /** First year in retirement whose assets cover fewer than TIGHT_YEARS further years like it. */
+  tightFrom: number | null;
   /** Year in full retirement with the smallest share of the planned expenses, and the amount covered per month. */
   leanest: { year: number; share: number; monthly: RealEuro } | null;
 }
+
+/** Money counts as tight below this many years of withdrawals. */
+export const TIGHT_YEARS = 3;
+
+/** What everyday life takes from the assets in a year. Inheritance tax and one-off expenses do not recur. */
+const recurringNeed = (r: Row): RealEuro =>
+  Math.max(0, r.withdrawals + r.withdrawalTax + r.shortfall - r.inheritanceTax - r.spending.oneOff);
 
 type Coverage = Record<"expenses" | "plannedExpenses" | "shortfall" | "inheritanceTax", number>;
 /** Expenses that are paid for. A shortfall caused by inheritance tax does not count as missing everyday money. */
@@ -84,7 +93,7 @@ export function metrics(plan: Plan, view: View = HOUSEHOLD, returns?: ReturnSeri
   const endYear = rows.at(-1)?.year ?? plan.household.firstYear;
   const short = rows.find((r) => r.shortfall > 1);
   const lastsUntil = short ? short.year - 1 : null;
-  if (people.length === 0) return { assetsAtRetirement: null, monthlyGap: null, retirementYear: null, lastsUntil, endYear, leanest: null };
+  if (people.length === 0) return { assetsAtRetirement: null, monthlyGap: null, retirementYear: null, lastsUntil, endYear, tightFrom: null, leanest: null };
 
   // First year in which everyone in the view is retired all year.
   const retirementYear = fullRetirementYear(people);
@@ -99,6 +108,7 @@ export function metrics(plan: Plan, view: View = HOUSEHOLD, returns?: ReturnSeri
     retirementYear,
     lastsUntil,
     endYear,
+    tightFrom: rows.find((r) => r.year >= retirementYear && recurringNeed(r) > 1 && r.liquid < TIGHT_YEARS * recurringNeed(r))?.year ?? null,
     leanest: rows
       .filter((r) => r.year >= retirementYear)
       .map((r) => ({ year: r.year, share: coveredShare(r), monthly: covered(r) / 12 }))

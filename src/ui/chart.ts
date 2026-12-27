@@ -12,7 +12,7 @@ interface Options {
   bands?: { fill: string; points: { year: number; low: number; high: number }[] }[];
   variant?: Point[];
   marker?: Point;
-  /** Marked on the line, with their names if there is room. */
+  /** Marked on the variant if there is one, otherwise on the line. With their names if there is room. */
   events?: { name: string; year: number }[];
   height: number;
 }
@@ -35,14 +35,19 @@ function placeEvents(options: Options, top: number, width: number): EventLabel[]
   const perYear = (width - MARGIN_LEFT) / Math.max(1, options.line.at(-1)!.year - first);
   const height = options.height - MARGIN_TOP - MARGIN_BOTTOM;
   const scale = Plot.scale({ y: { domain: [0, top], nice: true, range: [height, 0] } })!;
-  const line = options.line.map((p) => ({ x: (p.year - first) * perYear, y: scale.apply(p.value) as number }));
-  const labels = [...Map.groupBy(options.events ?? [], (e) => e.year)].flatMap(([year, events]) => {
-    const point = options.line.find((p) => p.year === year);
+  const marked = options.variant ?? options.line;
+  const lines = [...options.line, ...(options.variant ?? [])].map((p) => ({ x: (p.year - first) * perYear, y: scale.apply(p.value) as number }));
+  const years = [...Map.groupBy(options.events ?? [], (e) => e.year)].sort(([a], [b]) => b - a);
+  // From right to left: a name turns around at the edge, or if its neighbor has turned around and would be crossed.
+  let limit = width - MARGIN_LEFT;
+  const labels = years.flatMap(([year, events]) => {
+    const point = marked.find((p) => p.year === year);
     if (!point) return [];
     const name = events.map((e) => e.name).join(", ");
     const x = (year - first) * perYear;
     const length = name.length * 8.5;
-    const anchor: EventLabel["anchor"] = x + length > width - MARGIN_LEFT ? "end" : "start";
+    const anchor: EventLabel["anchor"] = x + length > limit ? "end" : "start";
+    if (anchor === "end") limit = x;
     return [{ ...point, name, anchor, x, y: scale.apply(point.value) as number, from: anchor === "start" ? x : x - length, to: anchor === "start" ? x + length : x }];
   });
   // Names reach away from their point. Starting with the one that reaches furthest out, no connecting line crosses a name.
@@ -52,7 +57,7 @@ function placeEvents(options: Options, top: number, width: number): EventLabel[]
     // High points have no room above, so their names go below the line.
     const up = y >= 3 * LABEL_HEIGHT;
     const near = [
-      ...line.filter((p) => p.x >= from - perYear && p.x <= to + perYear),
+      ...lines.filter((p) => p.x >= from - perYear && p.x <= to + perYear),
       ...placed.filter((o) => o.up === up && from < o.to + 12 && to > o.from - 12),
     ].map((o) => o.y);
     const labelY = up ? Math.min(...near) - LABEL_HEIGHT : Math.max(...near) + LABEL_HEIGHT;
@@ -89,7 +94,7 @@ export function chart(options: Options): { element: HTMLElement; update: (marker
         options.variant && Plot.lineY(options.variant, { x: "year", y: "value", stroke: "#A63F0C", strokeWidth: 3.5, strokeDasharray: "9 5" }),
         // Lines of a fixed length in pixels from the point to its name.
         ...(width < 500 ? [] : [Plot.vector(events, { x: "year", y: "value", length: { value: (e: EventLabel) => Math.abs(e.dy) - 9, scale: null }, rotate: (e: EventLabel) => (e.dy < 0 ? 0 : 180), anchor: "start", shape: { draw: (context, length) => { context.moveTo(0, 0); context.lineTo(0, -length); } }, stroke: "#34485F", strokeWidth: 1 })]),
-        Plot.dot(events, { x: "year", y: "value", r: 5, fill: "#FFFFFF", stroke: "#1558B0", strokeWidth: 2.5 }),
+        Plot.dot(events, { x: "year", y: "value", r: 5, fill: "#FFFFFF", stroke: options.variant ? "#A63F0C" : "#1558B0", strokeWidth: 2.5 }),
         ...(width < 500 ? [] : events.map((e) =>
           Plot.text([e], { x: "year", y: "value", text: "name", textAnchor: e.anchor, dy: e.dy, fill: "#17263A", fontWeight: 500 }))),
         marker && Plot.ruleX([marker], { x: "year", stroke: "#17263A", strokeWidth: 1.5 }),
