@@ -1,7 +1,9 @@
 import { earliestRetirementAge, HOUSEHOLD, metrics, project, type Metrics, type Row, type View } from "../engine/index.ts";
+import { loanYear, type LoanState } from "../engine/loans/schedule.ts";
 import { ageAtYearEnd, monthAfterAge, resolveMoment } from "../engine/time.ts";
 import { applyScenarios } from "../scenario.ts";
-import type { Adult, Plan, Scenario } from "../schema.ts";
+import { thousands } from "./format.ts";
+import type { Adult, Plan, PositionOf, Scenario, Shares } from "../schema.ts";
 
 export const adultsOf = (plan: Plan) => plan.persons.filter((p): p is Adult => p.role === "adult");
 export const childrenOf = (plan: Plan) => plan.persons.filter((p) => p.role === "child");
@@ -106,6 +108,30 @@ export function outOf100({ successes, runs }: { successes: number; runs: number 
   return successes > 0 && rounded === 0 ? 1 : rounded;
 }
 
+/** Explains the inheritance tax in the household view: who dies, who inherits, and what it does to the curve. */
+export function inheritanceNote(plan: Plan, rows: readonly Row[]): string | null {
+  const index = rows.findIndex((r) => r.inheritanceTax > 0);
+  const row = rows[index];
+  const dead = adultsOf(plan).find((p) => row && ageAtYearEnd(p, row.year) === p.planningAge + 1);
+  const heir = adultsOf(plan).find((p) => p !== dead);
+  if (!row || !dead || !heir) return null;
+  const before = rows[index - 1]?.liquid ?? 0;
+  const married = plan.household.maritalStatus === "married" || plan.events.some((e) => e.type === "marriage" && e.year < row.year);
+  // The family home is tax-free for spouses.
+  const taxed = (kind: "property" | "business") =>
+    row[kind] > 0 && plan.positions.some((p) => p.kind === kind && p.owners.some((o) => o.person === dead.id) && !(p.kind === "property" && p.ownerOccupied && married));
+  const illiquid = [taxed("property") && "Immobilie", taxed("business") && "Firma"].filter(Boolean).join(" und ");
+  const effect = row.shortfall >= row.inheritanceTax / 2
+    ? `${illiquid ? `Besteuert wird auch der Anteil an ${illiquid}. ` : ""}Das verfügbare Vermögen reicht nicht, um die Steuer zu bezahlen.`
+    : before - row.liquid >= row.inheritanceTax / 2 ? "Daher der Knick in der Kurve." : "";
+  return [
+    `Gerechnet wird, dass ${dead.name} ${dead.planningAge} Jahre alt wird und ${heir.name} ab ${row.year} alles erbt.`,
+    `Darauf fallen etwa ${thousands(row.inheritanceTax)} Erbschaftsteuer an.`,
+    effect,
+    married ? "Der Freibetrag liegt mit Ehe bei 500.000 €." : "Ohne Ehe liegt der Freibetrag zwischen Partnern bei 20.000 €, mit Ehe bei 500.000 €.",
+  ].filter(Boolean).join(" ");
+}
+
 // --- Variant ----------------------------------------------------------------------
 
 export type Overrides = Scenario["overrides"];
@@ -141,17 +167,49 @@ export function slug(name: string, taken: readonly string[]): string {
   return id;
 }
 
-/** Events the overview can jump to. */
-export function milestones(plan: Plan, who: string, endYear: number): { name: string; year: number }[] {
+export interface Milestone {
+  name: string;
+  year: number;
+}
+const within = (plan: Plan, endYear: number) => (list: Milestone[]) =>
+  list.filter((m) => m.year >= plan.household.firstYear && m.year <= endYear).sort((a, b) => a.year - b.year);
+
+/** Stages of life the overview can jump to. */
+export function milestones(plan: Plan, who: string, endYear: number): Milestone[] {
   const list = [{ name: "Heute", year: plan.household.firstYear }];
   for (const c of childrenOf(plan)) if (who === "all" || who === c.id) list.push({ name: `${c.name} wird 18`, year: Number(c.birthMonth.slice(0, 4)) + 18 });
-  for (const e of plan.events) {
-    if (e.type === "sale") list.push({ name: `Verkauf ${plan.positions.find((p) => p.id === e.position)?.name ?? ""}`, year: e.year });
-    if (e.type === "oneOff") list.push({ name: e.name, year: Math.floor(resolveMoment(e.when, plan.persons) / 12) });
-  }
   for (const p of adultsOf(plan)) if (who === "all" || who === p.id) list.push({ name: `Rente ${p.name}`, year: retirementYear(p) });
   list.push({ name: "Ende", year: endYear });
-  return list.filter((m) => m.year >= plan.household.firstYear && m.year <= endYear).sort((a, b) => a.year - b.year);
+  return within(plan, endYear)(list);
+}
+
+/** One-off payments, sales and loans falling due, which explain kinks in the curve. */
+export function curveEvents(plan: Plan, who: string, endYear: number): Milestone[] {
+  if (isChild(plan, who)) return [];
+  const { defaultSplit } = plan.household;
+  const concerns = (shares: Shares) => who === "all" || shares.some((s) => s.person === who && s.share > 0);
+  const list: Milestone[] = [];
+  for (const e of plan.events) {
+    if (e.type === "sale") {
+      const position = plan.positions.find((p) => p.id === e.position)!;
+      if (concerns(position.owners)) list.push({ name: `Verkauf ${position.name}`, year: e.year });
+    }
+    if (e.type === "oneOff" && concerns(e.split ?? defaultSplit)) list.push({ name: e.name, year: Math.floor(resolveMoment(e.when, plan.persons) / 12) });
+  }
+  for (const p of plan.positions) {
+    if (p.kind !== "loan" || !p.maturity || !concerns(p.split ?? defaultSplit)) continue;
+    const year = Number(p.maturity.slice(0, 4));
+    if (hasFinalPayment(plan, p, year)) list.push({ name: `${p.name} wird fällig`, year });
+  }
+  return within(plan, endYear)(list);
+}
+
+/** False if the instalments or a sale pay off the loan before it falls due. */
+function hasFinalPayment(plan: Plan, loan: PositionOf<"loan">, maturityYear: number): boolean {
+  if (plan.events.some((e) => e.type === "sale" && e.position === loan.securedBy && e.year <= maturityYear)) return false;
+  let state: LoanState = loan;
+  for (let year = plan.household.firstYear; year < maturityYear; year++) state = loanYear(loan, state, year);
+  return loanYear(loan, state, maturityYear).paid > loan.monthlyPayment * 12 + loan.annualExtraPayment + 1;
 }
 
 export { metrics, project, type Metrics, type Row };

@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
-import { applyScenario, isStale, mergeScenario, milestones, planDeviation, project, reachSentence, reachText, slug, toggleScenario } from "../src/ui/model.ts";
+import { applyScenario, curveEvents, inheritanceNote, isStale, mergeScenario, milestones, planDeviation, project, reachSentence, reachText, slug, toggleScenario } from "../src/ui/model.ts";
 import { planSchema } from "../src/schema.ts";
-import { example, flatPlan } from "./helpers.ts";
+import { account, example, flatPlan, own } from "./helpers.ts";
 
 it("replaces conflicting templates and combines the rest", () => {
   const plan = example();
@@ -58,4 +58,30 @@ it("says by age how long the money lasts", () => {
   expect(sentence("all", null)).toBe("Das Geld reicht mindestens, bis A 80 und B 80 ist (2065)");
   expect(sentence("all", 2026)).toBe("Das Geld reicht schon 2027 nicht");
   expect(reachText(plan, "all", metrics(null))).toBe("mindestens bis A 80 und B 80 ist (2065)");
+});
+
+it("marks events that change the curve", () => {
+  const loan = (extra: object) => ({ kind: "loan", id: "loan", name: "Darlehen", owners: own("a"), split: own("a"), balance: 12_000, rate: 0, monthlyPayment: 100, maturity: "2030-12", ...extra });
+  const events = [{ type: "oneOff", id: "roof", name: "Dach", direction: "expense", amount: 20_000, when: "2028-05", split: own("b") }];
+  const marked = (who: string, extra: object = {}) => curveEvents(flatPlan({ positions: [loan(extra)], events }), who, 2060);
+  expect(marked("all")).toEqual([{ name: "Dach", year: 2028 }, { name: "Darlehen wird fällig", year: 2030 }]);
+  expect(marked("a").map((e) => e.year)).toEqual([2030]);
+  expect(marked("b").map((e) => e.year)).toEqual([2028]);
+  // Paid off by the instalments before it falls due.
+  expect(marked("a", { monthlyPayment: 500 })).toEqual([]);
+});
+
+it("explains the inheritance tax and blames it for a kink only if there is one", () => {
+  const house = { kind: "property", id: "house", name: "Haus", owners: own("a"), value: 400_000, acquisitionCost: 400_000, purchaseMonth: "2015-01", ownerOccupied: true };
+  const note = (positions: object[], b = {}) => {
+    const plan = flatPlan({ b: { birthMonth: "1985-01", ...b }, positions });
+    return inheritanceNote(plan, project(plan));
+  };
+  const rich = note([account("cash", own("a"), 1_000_000)])!;
+  expect(rich).toContain("dass A 80 Jahre alt wird und B ab 2061 alles erbt");
+  expect(rich).toContain("Daher der Knick");
+  const poor = note([house])!;
+  expect(poor).toContain("Besteuert wird auch der Anteil an Immobilie. Das verfügbare Vermögen reicht nicht");
+  expect(poor).not.toContain("Knick");
+  expect(note([])).toBeNull();
 });

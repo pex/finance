@@ -23,7 +23,7 @@ interface Part {
   separate?: boolean;
 }
 
-function card(title: string, big: string, parts: Part[], format = euro, ...more: (Node | false)[]): HTMLElement {
+function card(title: string, big: string | Node, parts: Part[], format = euro, ...more: (Node | false)[]): HTMLElement {
   const shown = parts.filter((p) => Math.abs(p.value) >= 1);
   const total = shown.reduce((s, p) => s + Math.max(0, p.value), 0) || 1;
   return h(
@@ -86,20 +86,23 @@ export function overviewView({ plan, who }: Context): Node[] {
   }
 
   // --- Curve ---------------------------------------------------------------------
+  const events = M.curveEvents(plan, who, last);
   const curve = chart({
     label: `${child ? "Depot" : "Verfügbares Vermögen"} von ${thousands(value(rows[0]!))} Ende ${first} bis ${thousands(value(rows.at(-1)!))} Ende ${last}`,
     line: rows.map((r) => ({ year: r.year, value: value(r) })),
     bands: [{ fill: "#A9CDEE", points: rows.map((r, i) => ({ year: r.year, low: value(low[i]!), high: value(high[i]!) })) }],
+    events,
     height: 310,
   });
   const amount = h("div", { class: "amount" });
   const amountLabel = h("div", { class: "soft" });
+  const happening = h("div", { class: "happening" });
   const family = h("ul", { class: "family", "aria-label": "Alter in diesem Jahr" });
   const slider = h("input", {
     type: "range", class: "years", min: first, max: last, step: 1, "aria-label": "Jahr wählen",
     oninput: (e: Event) => show(Number((e.target as HTMLInputElement).value)),
   });
-  const jumps = M.milestones(plan, who, last).map((m) => ({ ...m, button: h("button", { class: "chip", onclick: () => show(m.year) }, m.name) }));
+  const jumps = M.milestones(plan, who, last).map((m) => ({ ...m, button: h("button", { class: "jump", onclick: () => show(m.year, m.name) }, m.name) }));
   const cards = h("div", { class: "cards" });
 
   // The search for the earliest retirement does not depend on the selected year.
@@ -118,7 +121,7 @@ export function overviewView({ plan, who }: Context): Node[] {
       h("a", { href: "#szenarien" }, "Szenarien vergleichen"),
     );
 
-  function show(next: number): void {
+  function show(next: number, jump?: string): void {
     year = next;
     const row = rows.find((r) => r.year === year)!;
     slider.value = String(year);
@@ -132,7 +135,13 @@ export function overviewView({ plan, who }: Context): Node[] {
         return p.role === "adult" && age > p.planningAge ? [] : [face(p.name, age, FACES[plan.persons.indexOf(p) % FACES.length]!)];
       }),
     );
-    for (const j of jumps) j.button.setAttribute("aria-pressed", String(j.year === year));
+    happening.textContent = events.filter((e) => e.year === year).map((e) => e.name).join(", ");
+    // Several stages can share a year, only one is highlighted.
+    const active = jumps.find((j) => j.year === year && j.name === jump) ?? jumps.find((j) => j.year === year);
+    for (const j of jumps) {
+      if (j === active) j.button.setAttribute("aria-current", "true");
+      else j.button.removeAttribute("aria-current");
+    }
     cards.replaceChildren(...(child ? childCards(row) : [wealthCard(row), monthCard(row), ...(earliest ? [earliest] : [])]));
   }
 
@@ -154,13 +163,15 @@ export function overviewView({ plan, who }: Context): Node[] {
     );
   }
 
+  const sumLine = (amount: number, unit: string) => h("span", {}, euro(amount), " ", h("span", { class: "unit" }, `${unit}, ${year}`));
+
   function monthCard(row: M.Row): HTMLElement {
     const m = (n: number) => n / 12;
     const tax = row.incomeTax + row.capitalTax + row.socialInsurance + row.health + row.inheritanceTax;
     const uses = row.expenses + row.debtService + tax + row.pensionContributions;
     if (year < (result.retirementYear ?? Infinity)) {
       const income = row.employment + row.otherIncome + row.statutoryPension + row.privatePension + row.disabilityBenefit;
-      return card(`Einkommen im Monat ${year}`, euro(m(income)), [
+      return card(who === "all" ? "So verteilt sich euer Einkommen" : `So verteilt sich das Einkommen von ${name}`, sumLine(m(income), "im Monat vor Steuern"), [
         { name: "Alltag", value: m(row.expenses), color: LIGHT },
         { name: "Kreditraten", value: m(row.debtService), color: RED },
         { name: "Steuern und Versicherung", value: m(tax), color: "#8494A7" },
@@ -168,7 +179,7 @@ export function overviewView({ plan, who }: Context): Node[] {
         { name: income >= uses ? "Sparen und Überschuss" : "Aus Vermögen", value: m(Math.abs(income - uses)), color: income >= uses ? BLUE : YELLOW },
       ]);
     }
-    return card(`Bedarf im Monat ${year}`, euro(m(uses)), [
+    return card(who === "all" ? "So wird euer Bedarf gedeckt" : `So wird der Bedarf von ${name} gedeckt`, sumLine(m(uses), "im Monat"), [
       { name: "Gesetzliche Rente", value: m(row.statutoryPension), color: BLUE },
       { name: "Rentenverträge", value: m(row.privatePension), color: GREEN },
       { name: "Andere Einnahmen", value: m(row.otherIncome + row.employment + row.disabilityBenefit), color: LIGHT },
@@ -252,7 +263,7 @@ export function overviewView({ plan, who }: Context): Node[] {
       h("div", { class: "note yellow" }, h("strong", {}, stale === 1 ? "Eine Annahme ist älter als ein Jahr" : `${stale} Annahmen sind älter als ein Jahr`), h("br"), h("a", { href: "#annahmen" }, "Annahmen prüfen")),
   );
 
-  const inheritance = rows.find((r) => r.inheritanceTax > 0);
+  const inheritance = who === "all" ? M.inheritanceNote(plan, rows) : null;
   const columns: [string, (r: M.Row) => number][] = child
     ? [["Depot", value]]
     : [
@@ -276,20 +287,18 @@ export function overviewView({ plan, who }: Context): Node[] {
       { class: "hero first-tab", "aria-label": "Vermögen über die Zeit" },
       h("h1", {}, headline),
       h("p", { class: "soft" }, subline),
-      h("div", { class: "hero-row" }, h("div", {}, amountLabel, amount), family),
+      h("div", { class: "hero-row" }, h("div", {}, amountLabel, amount, happening), family),
       curve.element,
       h("div", { class: "slider-row" }, slider),
       h("div", { class: "hero-foot" },
-        h("div", { class: "chips", role: "group", "aria-label": "Zu einem Ereignis springen" }, ...jumps.map((j) => j.button)),
+        h("div", { class: "jumps", role: "group", "aria-label": "Zu einem Jahr springen" }, h("span", { class: "muted", "aria-hidden": "true" }, "Springen zu"), ...jumps.map((j) => j.button)),
         h("div", { class: "legend" },
           h("span", {}, h("i", { class: "line" }), `Basisplan, Aktien ${pct(equity)}`),
           h("span", {}, h("i", { class: "band" }), `${pct(equity - BAND)} bis ${pct(equity + BAND)}`))),
     ),
     cards,
     safety,
-    ...(inheritance
-      ? [h("p", { class: "note blue" }, `${inheritance.year} fallen rechnerisch ${thousands(inheritance.inheritanceTax)} Erbschaftsteuer an, daher der Knick in der Kurve. Ohne Ehe liegt der Freibetrag zwischen Partnern bei 20.000 €, mit Ehe bei 500.000 €.`)]
-      : []),
+    ...(inheritance ? [h("p", { class: "note blue" }, inheritance)] : []),
     ...(status.childElementCount ? [status] : []),
     table,
     h("p", { class: "muted small" }, child
