@@ -72,3 +72,6 @@ export const SIMPLIFICATIONS = [
   "Gesetzliche Rente ab 63 mit Abschlägen, ohne Prüfung der Wartezeit.",
   "Das Erbe geht ganz an die überlebende Person, die Kinder erben nicht.",
 ];
+
+/** Next to the app, only in the build. */
+export const LICENSES_FILE = "lizenzen.txt";
