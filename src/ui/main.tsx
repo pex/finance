@@ -1,4 +1,4 @@
-import "@fontsource-variable/dm-sans/standard.css";
+import "@fontsource-variable/google-sans-flex/wght.css";
 import "./style.css";
 import { createMemo, createSignal, flush, For, Show } from "solid-js";
 import { render } from "@solidjs/web";
