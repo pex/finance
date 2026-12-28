@@ -416,7 +416,7 @@ nav a:not([aria-current]):active::before, .sign button:not([aria-disabled]):acti
   .compare .result { gap: 8px; font-size: 18px; }
   .fold { --side: 14px; padding: 0 14px; }
   .fold summary { gap: 8px; }
-  .fold-body .button { padding: 0 12px; }
+  .fold-body .button { padding: 0 12px; font-size: 15px; }
   .fold summary .tone { padding: 1px 8px; font-size: 14px; }
   .fold summary .tone svg { display: none; }
   .fold summary .muted { font-size: 15px; }
