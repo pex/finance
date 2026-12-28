@@ -15,7 +15,7 @@ export interface Checkpoint {
 }
 
 /** Up to this share, plan and reality count as equal: interest, salary and bills of a single month already move the total that much. */
-export const CLOSE_SHARE = 0.02;
+const CLOSE_SHARE = 0.02;
 
 const DAY = 864e5;
 /** Planned amounts are estimates, so large ones are rounded. */

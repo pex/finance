@@ -38,7 +38,7 @@ export function correlation(c: AssetClass, other: "equity" | "inflation"): numbe
   return other === "inflation" ? a.inflation : a.market * LOADINGS.equity.market + a.inflation * LOADINGS.equity.inflation;
 }
 
-export const volatility = (plan: Plan, id: VolatilityId): number =>
+const volatility = (plan: Plan, id: VolatilityId): number =>
   plan.assumptions.find((a) => a.id === id)?.value ?? DEFAULT_VOLATILITY[id];
 
 /**

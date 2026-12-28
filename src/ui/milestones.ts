@@ -17,7 +17,7 @@ const within = (plan: Plan, endYear: number) => (list: Milestone[]) =>
   list.filter((m) => m.year >= plan.household.firstYear && m.year <= endYear).sort((a, b) => a.year - b.year);
 
 /** Smaller one-off payments are not marked: 1 % of the highest amount is about as much as the curve is thick. */
-export const VISIBLE_SHARE = 0.01;
+const VISIBLE_SHARE = 0.01;
 
 /** Stages of life, sales and large payments for the timeline of the overview. `peak` is the highest amount of the curve. */
 export function timelineEvents(plan: Plan, who: string, endYear: number, peak: number): Milestone[] {

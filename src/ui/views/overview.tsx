@@ -1,8 +1,8 @@
 import { createDeferred, createMemo, createSignal, For, refresh, Show, untrack } from "solid-js";
-import { flowSummary, keyFigures, savingsCard, wealthCard, yearSign, yearTitle, type CardData } from "../cards.ts";
-import type { Plan } from "../../schema.ts";
 import type { Simulation } from "../../engine/montecarlo.ts";
 import { ageAtYearEnd } from "../../engine/time.ts";
+import type { Plan } from "../../schema.ts";
+import { flowSummary, keyFigures, savingsCard, wealthCard, yearSign, yearTitle, type CardData } from "../cards.ts";
 import { simulationBasis } from "../categories.ts";
 import { Chart } from "../charts/chart.tsx";
 import { Sankey } from "../charts/sankey.tsx";
@@ -12,12 +12,12 @@ import { HALF, HALF_ON_BLUE, MOST, MOST_ON_BLUE } from "../colors.ts";
 import { moneyFlows } from "../flows.ts";
 import { euro, pct, thousands } from "../format.ts";
 import type { ViewProps } from "../main.tsx";
+import { statusEvents, timelineEvents } from "../milestones.ts";
 import * as M from "../model.ts";
 import { Fold, Legend, SimulationFailed, Waiting } from "../parts.tsx";
 import { ProgressCard } from "../progress-card.tsx";
 import { baseSimulation, finishedSimulation, halfOf, mostOf, roughPeak } from "../simulation.ts";
 import { StatusLine } from "../status.tsx";
-import { statusEvents, timelineEvents } from "../milestones.ts";
 import { inheritanceNote, reachDetail, reachPhrase, reachSentence, safetyText, togetherText } from "../wording.ts";
 
 /** How much lower the return is in the text about lower returns. */

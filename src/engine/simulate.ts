@@ -59,7 +59,7 @@ export interface Stocks {
 /** The expenses by category. Maintenance and rent count as housing. */
 export type Spending = Record<ExpenseCategory | "oneOff", NominalEuro>;
 
-export interface PersonYear {
+interface PersonYear {
   flows: Flows;
   spending: Spending;
   stocks: Stocks;

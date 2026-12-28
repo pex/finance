@@ -1,9 +1,9 @@
 import type { Simulation } from "../../engine/montecarlo.ts";
+import type { Plan, Scenario } from "../../schema.ts";
 import { thousands } from "../format.ts";
 import * as M from "../model.ts";
-import type { Plan, Scenario } from "../../schema.ts";
 
-export const TOPICS = ["Rente", "Rendite und Inflation", "Einkommen und Ausgaben", "Vermögen", "Familie", "Weiteres"] as const;
+const TOPICS = ["Rente", "Rendite und Inflation", "Einkommen und Ausgaben", "Vermögen", "Familie", "Weiteres"] as const;
 export type Topic = (typeof TOPICS)[number];
 
 const EVENT_TOPICS: Record<Plan["events"][number]["type"], Topic> = {
@@ -60,7 +60,7 @@ export interface Change {
   tone: Tone;
   text: string;
 }
-export interface Figure {
+interface Figure {
   name: string;
   value: string;
   note?: string;
@@ -80,9 +80,9 @@ export interface Verdict {
  * Changes up to 2 of 100 runs say nothing about a scenario: other random numbers alone move the difference that much,
  * and a return that is a quarter of a percentage point higher or lower moves it by twice as much.
  */
-export const SMALL_ODDS = 2;
+const SMALL_ODDS = 2;
 /** Amounts decades ahead are not known to 2 %. That is less than 0.1 percentage points of return a year. */
-export const SMALL_SHARE = 0.02;
+const SMALL_SHARE = 0.02;
 
 const years = (n: number) => `${n} ${n === 1 ? "Jahr" : "Jahre"}`;
 const toneOf = (change: number): Tone => (change > 0 ? "better" : change < 0 ? "worse" : "same");

@@ -41,7 +41,7 @@ export function savingsOf(plan: Plan, who: string): string {
 }
 
 /** Continues a phrase such as "Es reicht". The household form is a clause, so it needs a comma. */
-export function reachEnding(plan: Plan, who: string, year: number, qualifier = ""): string {
+function reachEnding(plan: Plan, who: string, year: number, qualifier = ""): string {
   const clause = !adultsOf(plan).some((p) => p.id === who);
   return `${qualifier && ` ${qualifier}`}${clause ? "," : ""} ${untilAge(plan, who, year)}`;
 }

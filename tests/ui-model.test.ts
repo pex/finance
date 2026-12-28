@@ -1,11 +1,11 @@
 import { expect, it } from "vitest";
-import { isStale, metrics, project, statusOf } from "../src/ui/model.ts";
 import type { Metrics } from "../src/engine/index.ts";
 import { planSchema } from "../src/schema.ts";
 import { account, example, expense, flatPlan, own } from "./helpers.ts";
+import { statusEvents, timelineEvents } from "../src/ui/milestones.ts";
+import { isStale, metrics, project, statusOf } from "../src/ui/model.ts";
 import { applyScenario, mergeScenario, slug, toggleScenario } from "../src/ui/scenarios/variant.ts";
 import { inheritanceNote, reachDetail, reachSentence, reachText, savingsOf, statusDetail, togetherText } from "../src/ui/wording.ts";
-import { statusEvents, timelineEvents } from "../src/ui/milestones.ts";
 
 it("replaces conflicting templates and combines the rest", () => {
   const plan = example();

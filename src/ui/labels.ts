@@ -2,7 +2,7 @@ import { TIGHT_YEARS } from "../engine/index.ts";
 import type { Status } from "./model.ts";
 import type { EXPENSE_CATEGORIES, Plan, REQUIRED_ASSUMPTIONS, TAX_RELIEF_TYPES, VOLATILITY_ASSUMPTIONS, VolatilityId, WITHDRAWAL_RULES } from "../schema.ts";
 
-export const ASSUMPTION_LABELS: Record<(typeof REQUIRED_ASSUMPTIONS)[number] | (typeof VOLATILITY_ASSUMPTIONS)[number], string> = {
+const ASSUMPTION_LABELS: Record<(typeof REQUIRED_ASSUMPTIONS)[number] | (typeof VOLATILITY_ASSUMPTIONS)[number], string> = {
   inflation: "Inflation",
   "return-equity": "Rendite Aktien",
   "return-bonds": "Rendite Anleihen",
