@@ -1,7 +1,7 @@
-import type { Simulation } from "../engine/montecarlo.ts";
-import { thousands } from "./format.ts";
-import * as M from "./model.ts";
-import type { Plan, Scenario } from "../schema.ts";
+import type { Simulation } from "../../engine/montecarlo.ts";
+import { thousands } from "../format.ts";
+import * as M from "../model.ts";
+import type { Plan, Scenario } from "../../schema.ts";
 
 export const TOPICS = ["Rente", "Rendite und Inflation", "Einkommen und Ausgaben", "Vermögen", "Familie", "Weiteres"] as const;
 export type Topic = (typeof TOPICS)[number];

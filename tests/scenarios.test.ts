@@ -1,8 +1,9 @@
 import { expect, it } from "vitest";
-import { applyScenario, mergeScenario, metrics, project, viewOf, type Overrides } from "../src/ui/model.ts";
-import { byTopic, compare, topicOf } from "../src/ui/scenarios.ts";
+import { metrics, project, viewOf } from "../src/ui/model.ts";
+import { byTopic, compare, topicOf } from "../src/ui/scenarios/compare.ts";
 import type { Plan } from "../src/schema.ts";
 import { example } from "./helpers.ts";
+import { applyScenario, mergeScenario, type Overrides } from "../src/ui/scenarios/variant.ts";
 
 const plan = example();
 const outcome = (p: Plan, who: string) => ({ plan: p, metrics: metrics(p, viewOf(who)), rows: project(p, viewOf(who)) });

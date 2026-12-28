@@ -3,6 +3,7 @@ import { moneyFlows } from "./flows.ts";
 import { difference, euro, short, thousands } from "./format.ts";
 import * as M from "./model.ts";
 import type { Plan } from "../schema.ts";
+import { earliestText, genitive, retirementText } from "./wording.ts";
 
 export interface Part {
   name: string;
@@ -68,7 +69,7 @@ export function keyFigures(plan: Plan, who: string, m: M.Metrics): KeyFigure[] {
   return [
     ...(m.assetsAtRetirement === null ? [] : [{ name: "Zum Rentenbeginn", value: thousands(m.assetsAtRetirement), detail: `Ende ${m.retirementYear! - 1}` }]),
     ...(m.monthlyGap === null ? [] : [{ name: "Davon im Monat", value: euro(M.fromSavings(m)!), detail: "im ersten Rentenjahr" }]),
-    ...adults.map((p) => ({ name: adults.length > 1 ? `${p.name} frühestens` : "Rente frühestens", value: M.earliestText(plan, p), detail: `geplant ${M.retirementText(p)}` })),
+    ...adults.map((p) => ({ name: adults.length > 1 ? `${p.name} frühestens` : "Rente frühestens", value: earliestText(plan, p), detail: `geplant ${retirementText(p)}` })),
   ];
 }
 
@@ -89,7 +90,7 @@ export function savingsCard(plan: Plan, who: string): CardData {
 
 /** Speaks to the household, and about a single person. */
 export const yearTitle = (plan: Plan, who: string, year: number) =>
-  `${who !== "all" ? M.genitive(M.personName(plan, who)) : M.adultsOf(plan).length > 1 ? "Euer" : "Dein"} Jahr ${year}`;
+  `${who !== "all" ? genitive(M.personName(plan, who)) : M.adultsOf(plan).length > 1 ? "Euer" : "Dein"} Jahr ${year}`;
 
 /** What the sign above the curve says about a year. */
 export interface Sign {

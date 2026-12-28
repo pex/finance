@@ -17,6 +17,8 @@ import { Fold, Legend, SimulationFailed, Waiting } from "../parts.tsx";
 import { ProgressCard } from "../progress-card.tsx";
 import { baseSimulation, finishedSimulation, halfOf, mostOf, roughPeak } from "../simulation.ts";
 import { StatusLine } from "../status.tsx";
+import { statusEvents, timelineEvents } from "../milestones.ts";
+import { inheritanceNote, reachDetail, reachPhrase, reachSentence, safetyText, togetherText } from "../wording.ts";
 
 /** How much lower the return is in the text about lower returns. */
 const BAND = 0.015;
@@ -82,7 +84,7 @@ export function Overview({ plan, who, setWho, picked, setPicked, replacePlan }: 
   const expected = untrack(simulated) || !untrack(spreadShown) ? 0 : roughPeak(plan, who, last);
   const reserve = () => (spreadShown() && !simulated() ? expected : 0);
   const stock = child ? "Depot" : "Verfügbares Vermögen";
-  const events = [...M.timelineEvents(plan, who, last, Math.max(...line.map((p) => p.value))), ...(child ? [] : M.statusEvents(result))];
+  const events = [...timelineEvents(plan, who, last, Math.max(...line.map((p) => p.value))), ...(child ? [] : statusEvents(result))];
   const alive = () => persons.map((p) => ({ p, age: ageAtYearEnd(p, year()) })).filter(({ p, age }) => p.role === "child" || age <= p.planningAge);
 
   const Introduction = () => {
@@ -95,11 +97,11 @@ export function Overview({ plan, who, setWho, picked, setPicked, replacePlan }: 
         </>
       );
     }
-    const together = M.togetherText(plan, who, result);
+    const together = togetherText(plan, who, result);
     return (
       <>
-        <h1>{M.reachSentence(plan, who, result)}</h1>
-        <p class="soft">{M.reachDetail(plan, who, result, rows)} Alle Beträge in heutigen Euro.</p>
+        <h1>{reachSentence(plan, who, result)}</h1>
+        <p class="soft">{reachDetail(plan, who, result, rows)} Alle Beträge in heutigen Euro.</p>
         {together && <button class="jump" onClick={() => setWho("all")}>{together}</button>}
         {M.statusOf(result) === "tight" && <StatusLine plan={plan} who={who} metrics={result} />}
       </>
@@ -112,7 +114,7 @@ export function Overview({ plan, who, setWho, picked, setPicked, replacePlan }: 
 
   // --- Below the curve -----------------------------------------------------------------------
   const stale = plan.assumptions.filter((a) => M.isStale(a.asOf)).length;
-  const inheritance = who === "all" ? M.inheritanceNote(plan, rows) : null;
+  const inheritance = who === "all" ? inheritanceNote(plan, rows) : null;
   const columns: { name: string; of: (r: M.Row) => number }[] = child
     ? [{ name: "Depot", of: value }]
     : [{ name: "Einnahmen", of: M.incomeOf }, { name: "Entnahme", of: (r) => r.withdrawals }, { name: "Verfügbar", of: value }];
@@ -170,7 +172,7 @@ export function Overview({ plan, who, setWho, picked, setPicked, replacePlan }: 
           <Waiting fallback={<p class="muted">Rechnet zufällige Verläufe durch …</p>} failed={<SimulationFailed retry={retry} />}>
             <Safety plan={plan} who={who} simulation={simulation()} horizon={horizon} grownIn={grown?.year} />
           </Waiting>
-          {!child && <p>Ohne Schwankungen, aber mit {pct(equity - BAND)} statt {pct(equity)} Aktienrendite reicht es{M.reachPhrase(plan, who, M.metrics(lowPlan, view))}.</p>}
+          {!child && <p>Ohne Schwankungen, aber mit {pct(equity - BAND)} statt {pct(equity)} Aktienrendite reicht es{reachPhrase(plan, who, M.metrics(lowPlan, view))}.</p>}
         </Fold>
         {inheritance && <Fold title="Erbfall" fact={`${inheritance.year} · ${thousands(inheritance.tax)} Steuer`}><p>{inheritance.text}</p></Fold>}
         <ProgressCard plan={plan} who={who} simulation={simulation} replacePlan={replacePlan} />
@@ -198,7 +200,7 @@ export function Overview({ plan, who, setWho, picked, setPicked, replacePlan }: 
 }
 
 function Safety(props: { plan: Plan; who: string; simulation: Simulation; horizon: number; grownIn: number | undefined }) {
-  const text = createMemo(() => M.safetyText(props.plan, props.who, props.simulation, props.grownIn));
+  const text = createMemo(() => safetyText(props.plan, props.who, props.simulation, props.grownIn));
   const years = createMemo(() => props.simulation.years.filter((y) => y.year <= props.horizon));
   const end = () => years().at(-1)!;
   return (

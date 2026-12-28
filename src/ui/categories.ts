@@ -5,6 +5,7 @@ import { EXPENSE_CATEGORIES, VOLATILITY_ASSUMPTIONS, type Moment, type Plan, typ
 import { day, euro, month, pct } from "./format.ts";
 import { assumptionLabel, CATEGORY_LABELS, CORRELATION_SOURCE, PERSISTENCE_SOURCE, RULE_LABELS, TAX_RELIEF_LABELS, VOLATILITY_SOURCES } from "./labels.ts";
 import * as M from "./model.ts";
+import { retirementText } from "./wording.ts";
 
 /** What deserves a second look: a value is missing, estimated or older than a year. */
 export type Mark = "missing" | "estimated" | "stale";
@@ -185,7 +186,7 @@ export function categories(plan: Plan, who: string): Category[] {
     p.role === "child"
       ? [line(p.name, join("Kind", p.note), `geboren ${month(p.birthMonth)}`, marksOf(p.note), p.id)]
       : [
-          line(`Rentenbeginn ${p.name}`, join(`geboren ${month(p.birthMonth)}`, p.note), M.retirementText(p), marksOf(p.note), p.id),
+          line(`Rentenbeginn ${p.name}`, join(`geboren ${month(p.birthMonth)}`, p.note), retirementText(p), marksOf(p.note), p.id),
           line(`Lebensdauer ${p.name}`, "bis dahin wird gerechnet", `${p.planningAge} Jahre`),
         ]);
   const insured = persons.filter((p) => p.role === "adult");

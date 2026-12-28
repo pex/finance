@@ -2,7 +2,7 @@ import type { Simulation } from "../engine/montecarlo.ts";
 import type { Plan, PositionOf } from "../schema.ts";
 import { day, euro, thousands } from "./format.ts";
 import * as M from "./model.ts";
-import type { Tone } from "./scenarios.ts";
+import type { Tone } from "./scenarios/compare.ts";
 
 type Stock = PositionOf<"depot"> | PositionOf<"account">;
 type Snapshot = Plan["snapshots"][number];
