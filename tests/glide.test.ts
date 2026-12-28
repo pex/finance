@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { between, niceTop, ticksOf, yearTicks, type Frame } from "../src/ui/glide.ts";
+import { between, niceTop, ticksOf, yearTicks, type Frame } from "../src/ui/charts/glide.ts";
 
 const points = (...values: number[]) => values.map((value, i) => ({ year: 2030 + i, value }));
 const band = (...values: [number, number][]) => ({ fill: "blue", points: values.map(([low, high], i) => ({ year: 2030 + i, low, high })) });

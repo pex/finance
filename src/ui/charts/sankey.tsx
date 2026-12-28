@@ -1,8 +1,8 @@
 import { createMemo, For, Match, Switch } from "solid-js";
-import { INK } from "./colors.ts";
-import { euro } from "./format.ts";
-import type { FlowItem, MoneyFlows } from "./flows.ts";
-import { createWidth } from "./parts.tsx";
+import { INK } from "../colors.ts";
+import { euro } from "../format.ts";
+import type { FlowItem, MoneyFlows } from "../flows.ts";
+import { createWidth } from "../parts.tsx";
 
 /** Below this width the labels no longer fit next to the streams, so bars replace them. */
 const NARROW = 820;

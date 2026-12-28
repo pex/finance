@@ -1,4 +1,4 @@
-import type { Milestone } from "./model.ts";
+import type { Milestone } from "../model.ts";
 
 const CHARACTER = 8.4;
 const GAP = 16;

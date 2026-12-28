@@ -1,7 +1,7 @@
 import { createMemo, For, Show } from "solid-js";
 import { byYear, placeLabels } from "./lanes.ts";
-import type { Milestone } from "./model.ts";
-import { createWidth } from "./parts.tsx";
+import type { Milestone } from "../model.ts";
+import { createWidth } from "../parts.tsx";
 
 const LANE = 32;
 /** Below this width the names do not fit side by side. */

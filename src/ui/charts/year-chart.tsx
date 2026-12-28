@@ -1,10 +1,10 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
-import { BLUE, INK, ORANGE, YELLOW } from "./colors.ts";
-import type { Sign } from "./cards.ts";
+import { BLUE, INK, ORANGE, YELLOW } from "../colors.ts";
+import type { Sign } from "../cards.ts";
 import { Chart, chartScales, MARGIN_BOTTOM, MARGIN_LEFT, pathOf, topOf, yearsOf, type ChartProps, type Point } from "./chart.tsx";
 import { between, type Frame } from "./glide.ts";
-import type { Milestone } from "./model.ts";
-import { Chevron, createWidth } from "./parts.tsx";
+import type { Milestone } from "../model.ts";
+import { Chevron, createWidth } from "../parts.tsx";
 import { Timeline, type MoveEvent } from "./timeline.tsx";
 
 /** A finger has to move this far sideways before it picks a year. Otherwise scrolling past the curve would change it. */

@@ -1,7 +1,7 @@
 import type { View } from "../engine/index.ts";
 import { DEFAULT_SIMULATION, runSimulation, summarize, type RunRange, type Simulation } from "../engine/montecarlo.ts";
 import type { Plan } from "../schema.ts";
-import type { Band } from "./chart.tsx";
+import type { Band } from "./charts/chart.tsx";
 import { viewOf } from "./model.ts";
 import { createPool } from "./pool.ts";
 import type { Task } from "./worker.ts";

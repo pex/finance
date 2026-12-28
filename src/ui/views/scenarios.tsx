@@ -12,7 +12,7 @@ import { SimulationFailed, Waiting } from "../parts.tsx";
 import { baseSimulation, finishedSimulation, halfOf, roughPeak, simulateVariant } from "../simulation.ts";
 import { byTopic, compare, hasRule, type Odds, type Verdict } from "../scenarios.ts";
 import { ChangeTag, StatusIcon, StatusLegend, StatusTag, ToneIcon } from "../status.tsx";
-import { SpreadSwitch, spreadShown, YearChart } from "../year-chart.tsx";
+import { SpreadSwitch, spreadShown, YearChart } from "../charts/year-chart.tsx";
 
 interface Slider {
   key: string;

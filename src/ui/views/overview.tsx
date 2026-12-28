@@ -4,17 +4,17 @@ import type { Plan } from "../../schema.ts";
 import type { Simulation } from "../../engine/montecarlo.ts";
 import { ageAtYearEnd } from "../../engine/time.ts";
 import { flowSummary, keyFigures, savingsCard, wealthCard, yearSign, yearTitle, type CardData } from "../cards.ts";
-import { Chart, isCut, type Band } from "../chart.tsx";
+import { Chart, isCut, type Band } from "../charts/chart.tsx";
 import { moneyFlows } from "../flows.ts";
 import { euro, pct, thousands } from "../format.ts";
 import type { ViewProps } from "../main.tsx";
 import * as M from "../model.ts";
 import { Fold, Legend, SimulationFailed, Waiting } from "../parts.tsx";
 import { ProgressCard } from "../progress-card.tsx";
-import { Sankey } from "../sankey.tsx";
+import { Sankey } from "../charts/sankey.tsx";
 import { baseSimulation, finishedSimulation, halfOf, mostOf, roughPeak } from "../simulation.ts";
 import { StatusLine } from "../status.tsx";
-import { SpreadSwitch, spreadShown, YearChart } from "../year-chart.tsx";
+import { SpreadSwitch, spreadShown, YearChart } from "../charts/year-chart.tsx";
 
 /** How much lower the return is in the text about lower returns. */
 const BAND = 0.015;
