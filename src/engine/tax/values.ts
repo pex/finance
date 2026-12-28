@@ -44,7 +44,7 @@ const tariff2026 = {
   childBenefit: 259,
 } as const;
 
-export const TAX_VALUES: readonly TaxValues[] = [
+const TAX_VALUES: readonly TaxValues[] = [
   // § 10 Abs. 3 EStG: maximum contribution to the miners' pension insurance, rounded up
   { year: 2026, ...tariff2026, ruerupMaximum: 30_826 },
   // As of 2026-12-27 the tax reform has not been passed, so the 2026 schedule still applies.
@@ -67,7 +67,7 @@ export interface SocialValues {
   pensionPointValue: number;
 }
 
-export const SOCIAL_VALUES: readonly SocialValues[] = [
+const SOCIAL_VALUES: readonly SocialValues[] = [
   {
     // Sozialversicherungsrechengrößen-Verordnung 2027, https://lohn-info.de/sozialversicherungsbeitraege2027.html
     year: 2027,

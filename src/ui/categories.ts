@@ -13,7 +13,7 @@ export type Mark = "missing" | "estimated" | "stale";
 /** Where an input of the simulation comes from. "stated" has a source that says neither. */
 export type Origin = "measured" | "assumed" | "stated";
 
-export interface Line {
+interface Line {
   /** Id of the plan entry, if the line shows one. */
   id?: string;
   name: string;
@@ -24,7 +24,7 @@ export interface Line {
   origin?: Origin;
 }
 
-export interface Group {
+interface Group {
   /** Target for links from other views. */
   id: string;
   title: string;
@@ -32,7 +32,7 @@ export interface Group {
   lines: Line[];
 }
 
-export const CATEGORY_IDS = ["income", "expenses", "assets", "contracts", "market", "taxes"] as const;
+const CATEGORY_IDS = ["income", "expenses", "assets", "contracts", "market", "taxes"] as const;
 export type CategoryId = (typeof CATEGORY_IDS)[number];
 
 export interface Category {
@@ -50,7 +50,7 @@ export function marksOf(...texts: (string | undefined)[]): Mark[] {
   return /\b(ein)?geschätzt|\bschätzung|\bannahme\b|\bangenommen\b/i.test(text) ? ["estimated"] : [];
 }
 
-export const originOf = (source: string): Origin =>
+const originOf = (source: string): Origin =>
   /annahme\b|\bangenommen\b|geschätzt/i.test(source) ? "assumed" : /\bgemessen\b/i.test(source) ? "measured" : "stated";
 
 const join = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(" · ");

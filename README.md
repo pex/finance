@@ -46,7 +46,7 @@ Every push to `main` is checked and then deployed to GitHub Pages (`.github/work
 
 ## Marking open points in a plan
 Points on the timeline of the overview are stages of life, sales, and one-off payments of at least 1 % of the highest
-amount in the curve (`VISIBLE_SHARE` in `src/ui/model.ts`). Smaller payments count as well, but only "Annahmen" lists them.
+amount in the curve (`VISIBLE_SHARE` in `src/ui/milestones.ts`). Smaller payments count as well, but only "Annahmen" lists them.
 
 "Annahmen" groups the plan into six categories and counts what deserves a second look. It reads this from the `name` and
 `note` of an entry: "fehlt" or "unbekannt" marks a missing value, "geschätzt", "Schätzung", "Annahme" or "angenommen" an

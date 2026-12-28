@@ -1,11 +1,11 @@
+import type { Plan } from "../schema.ts";
 import { BLUE, GREEN, LIGHT, RED, YELLOW } from "./colors.ts";
 import { moneyFlows } from "./flows.ts";
 import { difference, euro, short, thousands } from "./format.ts";
 import * as M from "./model.ts";
-import type { Plan } from "../schema.ts";
 import { earliestText, genitive, retirementText } from "./wording.ts";
 
-export interface Part {
+interface Part {
   name: string;
   value: number;
   color: string;

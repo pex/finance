@@ -4,8 +4,8 @@ import { randomReturns } from "./returns/random.ts";
 import { lastYear, simulate } from "./simulate.ts";
 import type { RealEuro } from "./types.ts";
 
-export const PERCENTILES = [10, 25, 50, 75, 90] as const;
-export type Percentile = (typeof PERCENTILES)[number];
+const PERCENTILES = [10, 25, 50, 75, 90] as const;
+type Percentile = (typeof PERCENTILES)[number];
 export const DEFAULT_SIMULATION = { seed: 1, runs: 1000 };
 
 export interface Simulation {

@@ -1,7 +1,7 @@
 import type { NominalEuro } from "../types.ts";
 
 /** Abgeltungsteuer (flat tax on capital income): 25 % plus solidarity surcharge, without church tax. */
-export const CAPITAL_TAX_RATE = 0.25 * 1.055;
+const CAPITAL_TAX_RATE = 0.25 * 1.055;
 
 /** Vorabpauschale (advance tax base, § 18 InvStG) of an accumulating fund, before Teilfreistellung (partial exemption). */
 export function advanceLumpSum(openingValue: NominalEuro, growth: NominalEuro, baseRate: number): NominalEuro {

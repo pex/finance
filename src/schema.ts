@@ -23,7 +23,7 @@ const shares = z
   .min(1)
   .describe("Shares per person, adding up to 1");
 
-export const ASSET_CLASSES = ["equity", "bonds", "cash", "property", "business"] as const;
+const ASSET_CLASSES = ["equity", "bonds", "cash", "property", "business"] as const;
 const assetClass = z.enum(ASSET_CLASSES);
 
 /** Assumptions the engine needs. Others are allowed. */

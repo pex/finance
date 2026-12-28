@@ -23,7 +23,7 @@ export function solidarity(tax: NominalEuro, threshold: NominalEuro): NominalEur
 }
 
 /** What the assessment considers besides the incomes. */
-export interface TaxRelief {
+interface TaxRelief {
   /** One entry per child, the oldest first. Amounts per parent and year. */
   children: readonly { allowance: NominalEuro; benefit: NominalEuro }[];
   /** Tax credits (Steuerermäßigungen) of everybody assessed together. */

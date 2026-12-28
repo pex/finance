@@ -11,7 +11,7 @@ export interface FlowItem {
   /** Group on the page "Annahmen" that explains the amount. */
   target: string;
 }
-export interface FlowGroup {
+interface FlowGroup {
   name: string;
   value: number;
   color: string;
