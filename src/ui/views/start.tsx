@@ -96,7 +96,7 @@ export function Start(props: { loaded: PlanFile | null; open: (file: PlanFile) =
           </label>
         </div>
         <div role="alert">
-          <Show when={problem()} keyed>{(p) => <div class="problem"><strong>{p.title}</strong>{p.detail && <><pre>{p.detail}</pre><CopyButton text={() => fixPrompt(`${p.title}\n${p.detail}`)}>Fehler für die KI kopieren</CopyButton></>}</div>}</Show>
+          <Show when={problem()} keyed>{(p) => <div class="problem"><strong>{p.title}</strong>{p.detail && <><pre>{p.detail}</pre><CopyButton done="Fehlermeldung kopiert" next="Füge sie jetzt in den Chat mit deiner KI ein." text={() => fixPrompt(`${p.title}\n${p.detail}`)}>Fehler für die KI kopieren</CopyButton></>}</div>}</Show>
         </div>
         <details class="start-card with-ai">
           <summary>Plan mit KI erstellen</summary>
@@ -105,7 +105,7 @@ export function Start(props: { loaded: PlanFile | null; open: (file: PlanFile) =
             <li>Beantworte die Fragen. Was du nicht weißt, bleibt offen.</li>
             <li>Speichere die fertige Datei und öffne sie hier.</li>
           </ol>
-          <CopyButton primary text={() => startPrompt(planGuide(guideTemplate, exampleText))}>Auftrag kopieren</CopyButton>
+          <CopyButton primary done="Auftrag kopiert" next="Öffne jetzt Claude oder eine andere KI und füge den Auftrag dort ein." text={() => startPrompt(planGuide(guideTemplate, exampleText))}>Auftrag kopieren</CopyButton>
           <p class="small">Nimmt deine KI einen so langen Text nicht an? Dann lade ihr den <a href={GUIDE_FILE} download={GUIDE_FILE}>Auftrag als Datei</a> hoch.</p>
           <p class="muted small">Diese App sendet nichts ins Netz. Was du einer KI schreibst, verarbeitet aber deren Anbieter. Lass Kontonummern und Steuernummern weg.</p>
         </details>
