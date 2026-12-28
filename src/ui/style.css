@@ -43,6 +43,7 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; background: var(--sky
 .button { position: relative; min-height: 48px; padding: 0 20px; display: flex; align-items: center; justify-content: center; border: 1px solid #8fa5bc; border-radius: 24px; background: #fff; font-weight: 500; cursor: pointer; }
 .button.primary { border-color: var(--blue); background: var(--blue); color: #fff; font-weight: 700; }
 .file { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.button.copied svg { flex: none; margin-right: 8px; }
 .jump { min-height: 44px; padding: 0; border: 0; background: none; color: var(--blue); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 .hero > .jump { text-align: left; }
 
@@ -67,6 +68,7 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; background: var(--sky
 .with-ai li { margin-bottom: 6px; }
 .with-ai .button { width: 100%; }
 .with-ai p { margin-top: 12px; }
+.copy-result p { margin-top: 12px; font-weight: 600; }
 .copy-text { width: 100%; margin-top: 12px; padding: 10px; border: 1px solid #8fa5bc; border-radius: 12px; font: inherit; font-size: 14px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
@@ -326,6 +328,8 @@ p a:active, .licenses:active, .brand a:active, .who:active, .jump:active, .names
 nav a:not([aria-current]):active::before, .sign button:not([aria-disabled]):active, summary:active, .button:active, .preset:active { background: var(--pressed); }
 .switch [aria-pressed="false"]:active { background: #bcd1e6; }
 .button.primary:active { background: #092c5c; }
+/* Stays green while the pointer is still on it. */
+.button.copied:is(button, :hover, :active) { border-color: #2f6b49; background: #2f6b49; color: #fff; }
 .preset[aria-pressed="true"]:active { background: #ffe08f; }
 .keep:active input, .spread-switch:active input { border-radius: 4px; box-shadow: 0 0 0 4px #1558b080; }
 .years:active, .pin:active { --halo: #1558b080; cursor: grabbing; }
