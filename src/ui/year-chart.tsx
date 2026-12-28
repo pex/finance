@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import { BLUE, INK, ORANGE, YELLOW } from "./colors.ts";
 import type { Sign } from "./cards.ts";
-import { Chart, chartScales, MARGIN_BOTTOM, MARGIN_LEFT, topOf, yearsOf, type ChartProps, type Point } from "./chart.tsx";
+import { Chart, chartScales, MARGIN_BOTTOM, MARGIN_LEFT, pathOf, topOf, yearsOf, type ChartProps, type Point } from "./chart.tsx";
 import { between, type Frame } from "./glide.ts";
 import type { Milestone } from "./model.ts";
 import { Chevron, createWidth } from "./parts.tsx";
@@ -98,7 +98,7 @@ export function YearChart(props: ChartProps & { events: Milestone[]; year: numbe
     pick(yearAt(e));
   };
 
-  const path = (points: Point[]) => points.map((p) => `${scales().x(p.year).toFixed(1)} ${scales().y(p.value).toFixed(1)}`).join("L");
+  const path = (points: Point[]) => pathOf(points, scales());
   /** Only the years that both have. */
   const area = () => {
     const [a, b] = [props.line, shown().second];

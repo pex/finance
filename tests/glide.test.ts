@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { between, niceTop, ticksOf, type Frame } from "../src/ui/glide.ts";
+import { between, niceTop, ticksOf, yearTicks, type Frame } from "../src/ui/glide.ts";
 
 const points = (...values: number[]) => values.map((value, i) => ({ year: 2030 + i, value }));
 const band = (...values: [number, number][]) => ({ fill: "blue", points: values.map(([low, high], i) => ({ year: 2030 + i, low, high })) });
@@ -8,6 +8,11 @@ it("rounds the scale up and keeps few round ticks", () => {
   expect([1, 14_200, 990_000, 1_820_000, 6_350_000].map(niceTop)).toEqual([1, 16_000, 1_000_000, 2_000_000, 6_500_000]);
   expect(ticksOf(2_000_000)).toEqual([0, 500_000, 1_000_000, 1_500_000, 2_000_000]);
   expect(ticksOf(6_500_000).at(-1)).toBe(6_000_000);
+  expect(yearTicks(2027, 2083, 7)).toEqual([2030, 2040, 2050, 2060, 2070, 2080]);
+  expect(yearTicks(2027, 2083, 3)).toEqual([2040, 2060, 2080]);
+  // Whole years only, also in a very short plan.
+  expect(yearTicks(2027, 2029, 7)).toEqual([2027, 2028, 2029]);
+  expect(yearTicks(2027, 2027, 7)).toEqual([2027]);
 });
 
 it("moves curve, bands and scale together", () => {

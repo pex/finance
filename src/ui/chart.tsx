@@ -1,6 +1,7 @@
-import * as Plot from "@observablehq/plot";
+import { createMemo, createUniqueId, For, Show } from "solid-js";
+import { BLUE } from "./colors.ts";
 import { compact } from "./format.ts";
-import { niceTop, ticksOf } from "./glide.ts";
+import { niceTop, ticksOf, yearTicks } from "./glide.ts";
 import { createWidth } from "./parts.tsx";
 
 export interface Point {
@@ -38,8 +39,12 @@ export const topOf = (o: ChartProps): number =>
 export const yearsOf = (o: Pick<ChartProps, "line" | "variant">): [first: number, last: number] =>
   [o.line[0]!.year, Math.max(o.line.at(-1)!.year, o.variant?.at(-1)?.year ?? 0)];
 
-/** Pixels in the drawn chart, for marks on top of it. */
-export function chartScales(options: ChartProps, width: number): { x: (year: number) => number; y: (value: number) => number } {
+/** Pixels in the drawn chart. */
+export interface Scales {
+  x: (year: number) => number;
+  y: (value: number) => number;
+}
+export function chartScales(options: ChartProps, width: number): Scales {
   const [first, last] = yearsOf(options);
   const top = options.scale?.top ?? topOf(options);
   return {
@@ -54,32 +59,44 @@ export const isCut = (o: ChartProps): boolean => {
   return (o.bands ?? []).some((b) => b.points.some((p) => p.high > top));
 };
 
-function draw(options: ChartProps, width: number): Element {
-  const { top, end } = options.scale ?? { top: topOf(options), end: topOf(options) };
-  const ticks = ticksOf(end).filter((v) => v <= top * 1.001);
-  const plot = Plot.plot({
-    width,
-    height: options.height,
-    marginLeft: MARGIN_LEFT,
-    marginRight: 0,
-    marginTop: MARGIN_TOP,
-    marginBottom: MARGIN_BOTTOM,
-    style: { background: "transparent", color: "#34485F", fontSize: "15px", fontFamily: "inherit", overflow: "visible" },
-    x: { domain: yearsOf(options), ticks: width < 330 ? 3 : width < 500 ? 4 : 7, tickFormat: (y: number) => String(y), tickSize: 0, label: null },
-    y: { domain: [0, top], ticks, tickFormat: compact, tickSize: 0, label: null },
-    marks: [
-      Plot.gridY({ stroke: "#7FA6CC", strokeOpacity: 0.45, ticks }),
-      ...(options.bands ?? []).map((b) => Plot.areaY(b.points, { x: "year", y1: "low", y2: "high", fill: b.fill, clip: b.cut || options.scale !== undefined })),
-      Plot.lineY(options.line, { x: "year", y: "value", stroke: "#1558B0", strokeWidth: 3.5, strokeLinejoin: "round" }),
-    ],
-  });
-  plot.setAttribute("role", "img");
-  plot.setAttribute("aria-label", options.label);
-  return plot;
-}
+/** The years below the axis, fewer on narrow screens. */
+const yearsBelow = (o: ChartProps, width: number) => yearTicks(...yearsOf(o), width < 330 ? 3 : width < 500 ? 4 : 7);
+
+export const pathOf = (points: Point[], { x, y }: Scales): string => points.map((p) => `${x(p.year).toFixed(2)} ${y(p.value).toFixed(2)}`).join("L");
+
+const areaOf = (points: Band["points"], scales: Scales): string =>
+  `M${pathOf(points.map((p) => ({ year: p.year, value: p.high })), scales)}L${pathOf(points.map((p) => ({ year: p.year, value: p.low })).reverse(), scales)}Z`;
 
 /** Drawn at the width of its element, and again when the width or a value changes. */
 export function Chart(props: ChartProps) {
   const [width, measure] = createWidth();
-  return <div class="chart" ref={measure} style={{ "min-height": `${props.height}px` }}>{width() > 0 && draw(props, width())}</div>;
+  const clip = createUniqueId();
+  const scales = createMemo(() => chartScales(props, width()));
+  const values = () => {
+    const { top, end } = props.scale ?? { top: topOf(props), end: topOf(props) };
+    return ticksOf(end).filter((v) => v <= top * 1.001);
+  };
+  const bottom = () => props.height - MARGIN_BOTTOM;
+  return (
+    <div class="chart" ref={measure} style={{ "min-height": `${props.height}px` }}>
+      <Show when={width() > 0}>
+        <svg role="img" aria-label={props.label} width={width()} height={props.height}>
+          <clipPath id={clip}><rect x={MARGIN_LEFT} y={MARGIN_TOP} width={width() - MARGIN_LEFT} height={bottom() - MARGIN_TOP} /></clipPath>
+          <For each={values()}>
+            {(v) => (
+              <>
+                <line x1={MARGIN_LEFT} x2={width()} y1={scales().y(v) + 0.5} y2={scales().y(v) + 0.5} stroke="#7FA6CC" stroke-opacity="0.45" />
+                <text x={MARGIN_LEFT - 8.5} y={scales().y(v) + 0.5} dy="0.32em" text-anchor="end">{compact(v)}</text>
+              </>
+            )}
+          </For>
+          <For each={yearsBelow(props, width())}>{(year) => <text x={scales().x(year)} y={bottom() + 9.5} dy="0.71em" text-anchor="middle">{year}</text>}</For>
+          <For each={props.bands} keyed={false}>
+            {(b) => <path d={areaOf(b().points, scales())} fill={b().fill} clip-path={b().cut || props.scale ? `url(#${clip})` : undefined} />}
+          </For>
+          <path d={`M${pathOf(props.line, scales())}`} fill="none" stroke={BLUE} stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" />
+        </svg>
+      </Show>
+    </div>
+  );
 }

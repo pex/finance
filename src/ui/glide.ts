@@ -24,6 +24,12 @@ export const ticksOf = (top: number): number[] => {
   return Array.from({ length: Math.floor(top / step + 1e-9) + 1 }, (_, i) => i * step);
 };
 
+export const yearTicks = (first: number, last: number, count: number): number[] => {
+  const step = Math.max(1, stepOf(Math.max(1, last - first), count));
+  const start = Math.ceil(first / step) * step;
+  return Array.from({ length: Math.max(0, Math.floor((last - start) / step) + 1) }, (_, i) => start + i * step);
+};
+
 /** A picture between two frames. New bands grow out of the curve, and bands that are gone shrink back into it. */
 export function between(from: Frame, to: Frame, share: number): Frame {
   if (share >= 1) return to;
