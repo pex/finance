@@ -1,20 +1,22 @@
 import { createDeferred, createMemo, createSignal, For, refresh, Show, untrack } from "solid-js";
-import { simulationBasis } from "../categories.ts";
+import { flowSummary, keyFigures, savingsCard, wealthCard, yearSign, yearTitle, type CardData } from "../cards.ts";
 import type { Plan } from "../../schema.ts";
 import type { Simulation } from "../../engine/montecarlo.ts";
 import { ageAtYearEnd } from "../../engine/time.ts";
-import { flowSummary, keyFigures, savingsCard, wealthCard, yearSign, yearTitle, type CardData } from "../cards.ts";
-import { Chart, isCut, type Band } from "../charts/chart.tsx";
+import { simulationBasis } from "../categories.ts";
+import { Chart } from "../charts/chart.tsx";
+import { Sankey } from "../charts/sankey.tsx";
+import { isCut, type Band } from "../charts/scales.ts";
+import { SpreadSwitch, spreadShown, YearChart } from "../charts/year-chart.tsx";
+import { HALF, HALF_ON_BLUE, MOST, MOST_ON_BLUE } from "../colors.ts";
 import { moneyFlows } from "../flows.ts";
 import { euro, pct, thousands } from "../format.ts";
 import type { ViewProps } from "../main.tsx";
 import * as M from "../model.ts";
 import { Fold, Legend, SimulationFailed, Waiting } from "../parts.tsx";
 import { ProgressCard } from "../progress-card.tsx";
-import { Sankey } from "../charts/sankey.tsx";
 import { baseSimulation, finishedSimulation, halfOf, mostOf, roughPeak } from "../simulation.ts";
 import { StatusLine } from "../status.tsx";
-import { SpreadSwitch, spreadShown, YearChart } from "../charts/year-chart.tsx";
 
 /** How much lower the return is in the text about lower returns. */
 const BAND = 0.015;
@@ -74,7 +76,7 @@ export function Overview({ plan, who, setWho, picked, setPicked, replacePlan }: 
   });
   const bands = createMemo((): Band[] => {
     const s = spread();
-    return s ? [{ fill: "#B3D3F0", points: s.most, cut: true }, { fill: "#86B6E2", points: s.half }] : [];
+    return s ? [{ fill: MOST_ON_BLUE, points: s.most, cut: true }, { fill: HALF_ON_BLUE, points: s.half }] : [];
   });
   /** Until the bands are there, the scale leaves room for them. */
   const expected = untrack(simulated) || !untrack(spreadShown) ? 0 : roughPeak(plan, who, last);
@@ -136,7 +138,7 @@ export function Overview({ plan, who, setWho, picked, setPicked, replacePlan }: 
             { mark: "line", name: "Basisplan" },
             ...(spread() ? [
               { mark: "band" as const, name: "50 von 100 Simulationen" },
-              { mark: "band wide" as const, name: `80 von 100${isCut({ label: "", line, bands: bands(), height: HEIGHT }) ? ", oben abgeschnitten" : ""}` },
+              { mark: "band wide" as const, name: `80 von 100${isCut({ line, bands: bands() }) ? ", oben abgeschnitten" : ""}` },
             ] : []),
           ]} />
           <SpreadSwitch />
@@ -205,8 +207,8 @@ function Safety(props: { plan: Plan; who: string; simulation: Simulation; horizo
       <Chart label={`${text().result} In der Mitte der Fälle sind es Ende ${end().year} ${thousands(end()[50])}, in den unteren 10 von 100 höchstens ${thousands(end()[10])}.`}
         line={years().map((y) => ({ year: y.year, value: y[50] }))}
         bands={[
-          { fill: "#D3E6F9", points: mostOf({ ...props.simulation, years: years() }) },
-          { fill: "#A9CDEE", points: halfOf({ ...props.simulation, years: years() }) },
+          { fill: MOST, points: mostOf({ ...props.simulation, years: years() }) },
+          { fill: HALF, points: halfOf({ ...props.simulation, years: years() }) },
         ]}
         height={280} />
       <Legend items={[{ mark: "line", name: "Mittlerer Verlauf" }, { mark: "band", name: "50 von 100 Fällen" }, { mark: "band wide", name: "80 von 100 Fällen" }]} />
