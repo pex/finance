@@ -2,7 +2,7 @@ import solid from "@solidjs/vite-plugin";
 import { readFileSync } from "node:fs";
 import { defineConfig } from "vitest/config";
 import { planGuide } from "./src/guide/guide.ts";
-import { GUIDE_FILE } from "./src/ui/ai.ts";
+import { GUIDE_FILE, startPrompt } from "./src/ui/ai.ts";
 import { LICENSES_FILE } from "./src/ui/labels.ts";
 
 const CSP = [
@@ -17,7 +17,7 @@ const CSP = [
 ].join("; ");
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
-const guide = () => planGuide(read("src/guide/plan-guide.md"), read("examples/plan.json"));
+const guide = () => startPrompt(planGuide(read("src/guide/plan-guide.md"), read("examples/plan.json")));
 
 export default defineConfig({
   // Relative paths: the site is served from /finance/, maybe from its own domain later.

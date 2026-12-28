@@ -19,9 +19,11 @@ Requires Node 26 (22.18 or later works). The app itself is in German, including 
 with the command line. Real plans do not belong in this repo.
 
 ## Creating a plan with an AI
-The start screen copies a prompt for any AI assistant. It points to `plan-anleitung.txt` next to the app, a German guide
-with the interview, the rules, the example plan and the JSON Schema. The build creates it from `src/guide/plan-guide.md`,
-`examples/plan.json` and `src/schema.ts`. If the app rejects a file, it offers the error as a prompt as well.
+The start screen copies a prompt for any AI assistant with the whole guide in it, because many assistants only see a
+summary of a linked page. The German guide has the interview, the rules, an example plan and all fields. It comes from
+`src/guide/plan-guide.md`, `examples/plan.json` and `src/schema.ts`. The build also writes the text to
+`plan-anleitung.txt` next to the app, for assistants that take a file more easily. If the app rejects a plan, it offers
+the error as a prompt as well.
 
 ## Licenses of the packages
 The build collects the licenses of all bundled packages and the font in `lizenzen.txt`, linked from the start screen.

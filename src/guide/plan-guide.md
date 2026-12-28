@@ -83,8 +83,10 @@ Ein vollständiger Plan mit erfundenen Werten:
 
 ## Feldbeschreibung
 
-JSON Schema, Beschreibungen auf Englisch. Felder mit `default` können fehlen:
+Alle Felder, Beschreibungen auf Englisch. `?` heißt, dass das Feld fehlen darf. Nach `=` steht die Vorgabe, die dann gilt, nach `//` eine Erklärung, `|` trennt die Möglichkeiten. `id` und Monat wie oben beschrieben, ein Tag ist `"2026-12-31"`, eine Liste ein JSON-Array. Grenzen bei Zahlen gehören dazu:
 
-```json
-{{schema}}
 ```
+{{fields}}
+```
+
+Ende der Anleitung.
