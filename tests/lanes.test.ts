@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { byYear, placeLabels } from "../src/ui/lanes.ts";
+import { byYear, placeLabels } from "../src/ui/charts/lanes.ts";
 
 const events = [
   { name: "Heute", year: 2027 }, { name: "Verkauf Firma", year: 2029 }, { name: "Darlehen wird fällig", year: 2031 },

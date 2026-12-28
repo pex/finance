@@ -1,8 +1,8 @@
 import { createMemo, createUniqueId, For, Show } from "solid-js";
-import { BLUE } from "./colors.ts";
-import { compact } from "./format.ts";
+import { BLUE } from "../colors.ts";
+import { compact } from "../format.ts";
 import { niceTop, ticksOf, yearTicks } from "./glide.ts";
-import { createWidth } from "./parts.tsx";
+import { createWidth } from "../parts.tsx";
 
 export interface Point {
   year: number;
