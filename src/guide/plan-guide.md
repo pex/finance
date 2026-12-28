@@ -54,7 +54,7 @@ Nimm diese Wörter nicht für sichere Werte. `note` gibt es bei Personen, Annahm
 - **Annahmen:** Übernimm die Einträge in `assumptions` aus dem Beispiel, solange der Mensch nichts anderes will. Sag ihm, dass sie von der App stammen. Ändert er einen Wert, setz `asOf` auf heute und `source` auf die Herkunft.
 - **Schwankungen** (`volatility-…`) gelten nur für die Simulation und dürfen fehlen, dann nimmt die App ihre Vorgaben. In `source` steht „Gemessen: …“ mit der Datenquelle oder „Eigene Annahme“, danach kennzeichnet die App den Wert. Schreib „Gemessen“ nur, wenn du die Quelle kennst.
 - **Szenarien** sind Varianten, die die App vergleicht. Ein guter Anfang sind niedrige und hohe Aktienrendite, hohe Inflation, früher in Rente und, wenn unverheiratet, Heirat, wie im Beispiel. `target` nennt den Pfad, Listeneinträge über ihre `id`: `persons.kim.retirementAge`. `scope` ist `household` oder die `id` einer Person.
-- **`snapshots`** bleibt am Anfang leer. Später kommen dort tatsächliche Stände von Konten und Depots dazu, alte ändern sich nie. Die App vergleicht sie mit dem Plan, sobald ein Datum nach `household.asOf` alle Konten und Depots mit `coversRetirement` enthält. `asOf` und die Werte der Positionen bleiben dafür, wie sie sind.
+- **`snapshots`** bleibt am Anfang leer. Später kommen dort tatsächliche Stände von Konten und Depots dazu, alte ändern sich nie. Die App vergleicht sie mit dem Plan, sobald ein Datum nach `household.asOf` alle Konten und Depots mit `coversRetirement` enthält. `asOf` und die Werte der Positionen bleiben dafür, wie sie sind. Will der Mensch sie doch auf den neuesten Stand bringen, soll er die alte Datei aufheben: Die App kann den neuen Plan mit ihr vergleichen. Lass die ids dabei gleich.
 
 ## Prüfliste
 

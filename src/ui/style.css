@@ -176,7 +176,8 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; background: var(--sky
 .fold-body > p:first-child { margin-top: 0; }
 .years-table td:last-child, .progress-table td:last-child { font-weight: 600; }
 .progress-table { margin: 16px 0; }
-.fold-body .entry { margin-top: 14px; }
+.fold-body .entry { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 14px; }
+.fold-body .problem { margin-top: 14px; }
 .fold-body dialog { max-height: calc(100dvh - 32px); overflow-y: auto; }
 .sankey { margin-top: 20px; }
 .sankey svg { display: block; width: 100%; overflow: visible; font-size: 15px; }
@@ -415,6 +416,7 @@ nav a:not([aria-current]):active::before, .sign button:not([aria-disabled]):acti
   .compare .result { gap: 8px; font-size: 18px; }
   .fold { --side: 14px; padding: 0 14px; }
   .fold summary { gap: 8px; }
+  .fold-body .button { padding: 0 12px; }
   .fold summary .tone { padding: 1px 8px; font-size: 14px; }
   .fold summary .tone svg { display: none; }
   .fold summary .muted { font-size: 15px; }

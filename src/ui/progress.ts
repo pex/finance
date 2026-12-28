@@ -14,6 +14,12 @@ export interface Checkpoint {
   planned: number;
 }
 
+/** An entry that does not count, because amounts are missing. */
+export interface Gap {
+  date: string;
+  missing: string[];
+}
+
 /** Up to this share, plan and reality count as equal: interest, salary and bills of a single month already move the total that much. */
 const CLOSE_SHARE = 0.02;
 
@@ -31,11 +37,11 @@ export function countedStocks(plan: Plan, who: string): Stock[] {
     .filter((p) => (child || p.coversRetirement) && (who === "all" ? p.owners.every((o) => adults.has(o.person)) : p.owners.some((o) => o.person === who)));
 }
 
-const ownedShare = (p: Stock, who: string) => (who === "all" ? 1 : p.owners.find((o) => o.person === who)!.share);
+export const ownedShare = (p: Stock, who: string) => (who === "all" ? 1 : p.owners.find((o) => o.person === who)!.share);
 
 /** Everything entered for one day, also in several steps. The last entry counts, so mistakes can be corrected by adding. */
-function byDate(plan: Plan): { date: string; values: Map<string, number> }[] {
-  return [...Map.groupBy(plan.snapshots.filter((s) => s.date > plan.household.asOf), (s) => s.date)]
+export function byDate(snapshots: Snapshot[], after: string): { date: string; values: Map<string, number> }[] {
+  return [...Map.groupBy(snapshots.filter((s) => s.date > after), (s) => s.date)]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([date, list]) => ({ date, values: new Map(list.flatMap((s) => s.values).map((v) => [v.position, v.value])) }));
 }
@@ -43,7 +49,7 @@ function byDate(plan: Plan): { date: string; values: Map<string, number> }[] {
 /** Compares complete entries after the date of the plan with the plan, interpolated evenly within a year. Oldest first. */
 export function checkpoints(plan: Plan, who: string): Checkpoint[] {
   const stocks = countedStocks(plan, who);
-  const entries = byDate(plan).filter(({ values }) => stocks.length > 0 && stocks.every((p) => values.has(p.id)));
+  const entries = byDate(plan.snapshots, plan.household.asOf).filter(({ values }) => stocks.length > 0 && stocks.every((p) => values.has(p.id)));
   if (entries.length === 0) return [];
   const between = yearEnds(plan, who);
   return entries.flatMap(({ date, values }) => {
@@ -53,7 +59,7 @@ export function checkpoints(plan: Plan, who: string): Checkpoint[] {
 }
 
 /** What the plan says before and after a day, in euros of those days. */
-function yearEnds(plan: Plan, who: string) {
+export function yearEnds(plan: Plan, who: string) {
   const child = M.isChild(plan, who);
   const rows = new Map(M.project(plan, M.viewOf(who)).map((r) => [r.year, r]));
   const nominal = (r: M.Row) => M.curveValue(r, child) * r.priceEnd;
@@ -107,9 +113,9 @@ export function assess({ date, actual, planned }: Checkpoint, range: { low: numb
 }
 
 /** The latest entry if amounts are missing, so that nobody wonders why it does not count. */
-export function incomplete(plan: Plan, who: string): { date: string; missing: string[] } | null {
+export function incomplete(plan: Plan, who: string): Gap | null {
   const stocks = countedStocks(plan, who);
-  const latest = byDate(plan).filter(({ values }) => stocks.some((p) => values.has(p.id))).at(-1);
+  const latest = byDate(plan.snapshots, plan.household.asOf).filter(({ values }) => stocks.some((p) => values.has(p.id))).at(-1);
   const missing = latest ? stocks.filter((p) => !latest.values.has(p.id)).map((p) => p.name) : [];
   return latest && missing.length > 0 ? { date: latest.date, missing } : null;
 }

@@ -46,7 +46,7 @@ const Breakdown = (props: { data: CardData }) => {
   );
 };
 
-export function Overview({ plan, who, setWho, picked, setPicked, replacePlan }: ViewProps) {
+export function Overview({ plan, who, setWho, picked, setPicked, earlier, setEarlier, replacePlan }: ViewProps) {
   const child = M.isChild(plan, who);
   const view = M.viewOf(who);
   // For children the curve ends at 30, it says nothing useful after that.
@@ -175,7 +175,7 @@ export function Overview({ plan, who, setWho, picked, setPicked, replacePlan }: 
           {!child && <p>Ohne Schwankungen, aber mit {pct(equity - BAND)} statt {pct(equity)} Aktienrendite reicht es{reachPhrase(plan, who, M.metrics(lowPlan, view))}.</p>}
         </Fold>
         {inheritance && <Fold title="Erbfall" fact={`${inheritance.year} · ${thousands(inheritance.tax)} Steuer`}><p>{inheritance.text}</p></Fold>}
-        <ProgressCard plan={plan} who={who} simulation={simulation} replacePlan={replacePlan} />
+        <ProgressCard plan={plan} who={who} simulation={simulation} earlier={earlier} setEarlier={setEarlier} replacePlan={replacePlan} />
         {stale > 0 && (
           <Fold title="Annahmen" fact={<span class="tag stale">{stale} veraltet</span>}>
             <p>{stale === 1 ? "Eine Annahme ist älter als ein Jahr." : `${stale} Annahmen sind älter als ein Jahr.`} <a href="#annahmen">Annahmen prüfen</a></p>
