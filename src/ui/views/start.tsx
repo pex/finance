@@ -1,26 +1,14 @@
 import { createSignal, onSettled, Show } from "solid-js";
-import { z } from "zod";
 import exampleText from "../../../examples/plan.json?raw";
 import { planGuide } from "../../guide/guide.ts";
 import guideTemplate from "../../guide/plan-guide.md?raw";
-import { planSchema, type Plan } from "../../schema.ts";
 import { day } from "../format.ts";
 import type { PlanFile } from "../main.tsx";
 import { fixPrompt, GUIDE_FILE, startPrompt } from "../ai.ts";
 import { LICENSES_FILE } from "../labels.ts";
 import { CopyButton } from "../parts.tsx";
+import { parsePlan } from "../plan-file.ts";
 import { forget, recall, remember } from "../storage.ts";
-
-function parse(text: string): { plan: Plan } | { error: string } {
-  let raw: unknown;
-  try {
-    raw = JSON.parse(text);
-  } catch (error) {
-    return { error: `Die Datei ist kein gültiges JSON: ${(error as Error).message}` };
-  }
-  const result = planSchema.safeParse(raw);
-  return result.success ? { plan: result.data } : { error: z.prettifyError(result.error) };
-}
 
 export function Start(props: { loaded: PlanFile | null; open: (file: PlanFile) => void }) {
   const [remembered, setRemembered] = createSignal<PlanFile | null>(null);
@@ -33,7 +21,7 @@ export function Start(props: { loaded: PlanFile | null; open: (file: PlanFile) =
       .then((saved) => {
         if (!saved) return;
         setKeep(true);
-        const result = parse(saved.text);
+        const result = parsePlan(saved.text);
         if ("error" in result) setProblem({ title: "Der gemerkte Plan passt nicht mehr zu dieser Version. Bitte öffne die Datei neu." });
         else setRemembered({ plan: result.plan, name: saved.name });
       })
@@ -54,7 +42,7 @@ export function Start(props: { loaded: PlanFile | null; open: (file: PlanFile) =
   const pick = async (input: HTMLInputElement) => {
     const chosen = input.files?.[0];
     if (!chosen) return;
-    const result = parse(await chosen.text());
+    const result = parsePlan(await chosen.text());
     if ("error" in result) return setProblem({ title: `${chosen.name} lässt sich nicht öffnen.`, detail: result.error });
     const file = { plan: result.plan, name: chosen.name };
     if (keep()) await store(true, file);
@@ -62,7 +50,7 @@ export function Start(props: { loaded: PlanFile | null; open: (file: PlanFile) =
   };
 
   const openExample = () => {
-    const result = parse(exampleText);
+    const result = parsePlan(exampleText);
     if ("plan" in result) props.open({ plan: result.plan, name: "Beispielplan" });
   };
 
