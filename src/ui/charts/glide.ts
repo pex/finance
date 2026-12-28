@@ -1,4 +1,5 @@
-import type { Band, Point } from "./chart.tsx";
+import { createEffect, createSignal, onCleanup, untrack } from "solid-js";
+import type { Band, Point } from "./scales.ts";
 
 /** Everything in a chart that moves when a value or the scale changes. */
 export interface Frame {
@@ -7,28 +8,6 @@ export interface Frame {
   second: Point[];
   bands: Band[];
 }
-
-/** Steps of 1, 2 or 5 times a power of ten, about `count` of them. */
-function stepOf(top: number, count: number): number {
-  const rough = top / count;
-  const power = 10 ** Math.floor(Math.log10(rough));
-  const error = rough / power;
-  return power * (error >= Math.sqrt(50) ? 10 : error >= Math.sqrt(10) ? 5 : error >= Math.SQRT2 ? 2 : 1);
-}
-export const niceTop = (highest: number): number => {
-  const step = stepOf(highest, 10);
-  return Math.ceil(highest / step - 1e-9) * step;
-};
-export const ticksOf = (top: number): number[] => {
-  const step = stepOf(top, 5);
-  return Array.from({ length: Math.floor(top / step + 1e-9) + 1 }, (_, i) => i * step);
-};
-
-export const yearTicks = (first: number, last: number, count: number): number[] => {
-  const step = Math.max(1, stepOf(Math.max(1, last - first), count));
-  const start = Math.ceil(first / step) * step;
-  return Array.from({ length: Math.max(0, Math.floor((last - start) / step) + 1) }, (_, i) => start + i * step);
-};
 
 /** A picture between two frames. New bands grow out of the curve, and bands that are gone shrink back into it. */
 export function between(from: Frame, to: Frame, share: number): Frame {
@@ -52,4 +31,31 @@ export function between(from: Frame, to: Frame, share: number): Frame {
     };
   });
   return { top: mix(from.top, to.top), second, bands };
+}
+
+const DURATION = 350;
+
+/** Follows the target in small steps, so that curve, bands and scale move together. */
+export function createGlide(target: () => Frame): () => Frame {
+  const [shown, setShown] = createSignal(untrack(target));
+  let request = 0;
+  onCleanup(() => cancelAnimationFrame(request));
+  createEffect(target, (to) => {
+    cancelAnimationFrame(request);
+    const from = untrack(shown);
+    if (from === to) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setShown(to);
+      return;
+    }
+    let start: number | null = null;
+    const step = (now: number) => {
+      start ??= now;
+      const share = Math.min(1, (now - start) / DURATION);
+      setShown(between(from, to, 1 - (1 - share) ** 3));
+      if (share < 1) request = requestAnimationFrame(step);
+    };
+    request = requestAnimationFrame(step);
+  });
+  return shown;
 }

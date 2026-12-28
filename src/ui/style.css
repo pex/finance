@@ -80,8 +80,8 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; background: var(--sky
 .figures dd { font-size: 24px; line-height: 1.3; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; }
 .figures dd > span { display: block; font-size: 15px; font-weight: 400; letter-spacing: 0; color: var(--soft); white-space: normal; }
 .hero > .chart { margin-top: 24px; }
-.chart svg { display: block; overflow: visible; }
-.chart text { fill: #34485f; font-size: 15px; font-variant-numeric: tabular-nums; }
+.drawing { display: block; overflow: visible; }
+.drawing text { fill: #34485f; font-size: 15px; font-variant-numeric: tabular-nums; }
 /* The curve and the sign for the selected year */
 .sign { width: max-content; max-width: 100%; display: flex; align-items: center; margin-top: 12px; border-radius: 14px; background: #fff; box-shadow: 0 1px 4px #17263a33; }
 .sign > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 14px; line-height: 1.35; white-space: nowrap; }
@@ -106,7 +106,6 @@ nav a[aria-current] { color: var(--ink); font-weight: 600; background: var(--sky
 .sign button svg { display: block; margin: 0 auto; transform: rotate(90deg); }
 .sign button:last-child svg { transform: rotate(-90deg); }
 .plot { position: relative; }
-.plot > svg { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
 /* Sideways a finger picks the year, up and down it scrolls the page. */
 .pick { position: absolute; inset: 0; cursor: pointer; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .axis { position: relative; margin-left: 72px; }

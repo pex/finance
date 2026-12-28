@@ -2,6 +2,8 @@ import { createDeferred, createMemo, createSignal, For, onCleanup, refresh, Show
 import type { Simulation } from "../../engine/montecarlo.ts";
 import { planSchema, WITHDRAWAL_RULES, type Plan } from "../../schema.ts";
 import { compareYear, yearSign, yearTitle } from "../cards.ts";
+import { SpreadSwitch, spreadShown, YearChart } from "../charts/year-chart.tsx";
+import { HALF, VARIANT_HALF } from "../colors.ts";
 import { downloadPlan } from "../download.ts";
 import { euro, pct, thousands } from "../format.ts";
 import { RULE_LABELS } from "../labels.ts";
@@ -9,10 +11,9 @@ import type { ViewProps } from "../main.tsx";
 import * as M from "../model.ts";
 import { ageInYear, moveEvents, plannedYear, type Moves } from "../moves.ts";
 import { SimulationFailed, Waiting } from "../parts.tsx";
-import { baseSimulation, finishedSimulation, halfOf, roughPeak, simulateVariant } from "../simulation.ts";
 import { byTopic, compare, hasRule, type Odds, type Verdict } from "../scenarios.ts";
+import { baseSimulation, finishedSimulation, halfOf, roughPeak, simulateVariant } from "../simulation.ts";
 import { ChangeTag, StatusIcon, StatusLegend, StatusTag, ToneIcon } from "../status.tsx";
-import { SpreadSwitch, spreadShown, YearChart } from "../charts/year-chart.tsx";
 
 interface Slider {
   key: string;
@@ -170,7 +171,7 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
   const half = createMemo(() => { const s = spreadShown() ? simulated() : null; return s && halfOf(s.simulation); });
   const bands = () => {
     const points = half();
-    return points ? [{ fill: `${simulated()!.unchanged ? "#A9CDEE" : "#F2BFA3"}${isCurrent() ? "" : "80"}`, points }] : [];
+    return points ? [{ fill: `${simulated()!.unchanged ? HALF : VARIANT_HALF}${isCurrent() ? "" : "80"}`, points }] : [];
   };
   /** Until the first band is there, the scale leaves room for it. */
   const expected = known || !untrack(spreadShown) ? 0 : roughPeak(plan, who);
