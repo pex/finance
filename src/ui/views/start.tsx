@@ -1,6 +1,8 @@
 import { createSignal, onSettled, Show } from "solid-js";
 import { z } from "zod";
 import exampleText from "../../../examples/plan.json?raw";
+import { planGuide } from "../../guide/guide.ts";
+import guideTemplate from "../../guide/plan-guide.md?raw";
 import { planSchema, type Plan } from "../../schema.ts";
 import { day } from "../format.ts";
 import type { PlanFile } from "../main.tsx";
@@ -19,8 +21,6 @@ function parse(text: string): { plan: Plan } | { error: string } {
   const result = planSchema.safeParse(raw);
   return result.success ? { plan: result.data } : { error: z.prettifyError(result.error) };
 }
-
-const guideUrl = () => new URL(GUIDE_FILE, document.baseURI).href;
 
 export function Start(props: { loaded: PlanFile | null; open: (file: PlanFile) => void }) {
   const [remembered, setRemembered] = createSignal<PlanFile | null>(null);
@@ -96,17 +96,17 @@ export function Start(props: { loaded: PlanFile | null; open: (file: PlanFile) =
           </label>
         </div>
         <div role="alert">
-          <Show when={problem()} keyed>{(p) => <div class="problem"><strong>{p.title}</strong>{p.detail && <><pre>{p.detail}</pre><CopyButton text={() => fixPrompt(`${p.title}\n${p.detail}`, guideUrl())}>Fehler für die KI kopieren</CopyButton></>}</div>}</Show>
+          <Show when={problem()} keyed>{(p) => <div class="problem"><strong>{p.title}</strong>{p.detail && <><pre>{p.detail}</pre><CopyButton text={() => fixPrompt(`${p.title}\n${p.detail}`)}>Fehler für die KI kopieren</CopyButton></>}</div>}</Show>
         </div>
         <details class="start-card with-ai">
           <summary>Plan mit KI erstellen</summary>
           <ol>
-            <li>Kopiere den Auftrag und füge ihn in Claude oder eine andere KI ein.</li>
+            <li>Kopiere den Auftrag mit der ganzen Anleitung und füge ihn in Claude oder eine andere KI ein.</li>
             <li>Beantworte die Fragen. Was du nicht weißt, bleibt offen.</li>
             <li>Speichere die fertige Datei und öffne sie hier.</li>
           </ol>
-          <CopyButton primary text={() => startPrompt(guideUrl())}>Auftrag kopieren</CopyButton>
-          <p class="small">Kann deine KI keine Internetseiten lesen? Dann gib ihr zusätzlich die <a href={GUIDE_FILE} download={GUIDE_FILE}>Anleitung als Datei</a>.</p>
+          <CopyButton primary text={() => startPrompt(planGuide(guideTemplate, exampleText))}>Auftrag kopieren</CopyButton>
+          <p class="small">Nimmt deine KI einen so langen Text nicht an? Dann lade ihr den <a href={GUIDE_FILE} download={GUIDE_FILE}>Auftrag als Datei</a> hoch.</p>
           <p class="muted small">Diese App sendet nichts ins Netz. Was du einer KI schreibst, verarbeitet aber deren Anbieter. Lass Kontonummern und Steuernummern weg.</p>
         </details>
         <button class="button example" onClick={openExample}>Beispielplan ansehen</button>
