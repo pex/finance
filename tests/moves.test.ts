@@ -1,8 +1,9 @@
 import { expect, it } from "vitest";
 import { planSchema, type Plan } from "../src/schema.ts";
-import { applyScenario, mergeScenario, timelineEvents } from "../src/ui/model.ts";
-import { ageInYear, eventYear, moveEvents, plannedYear } from "../src/ui/moves.ts";
+import { ageInYear, eventYear, moveEvents, plannedYear } from "../src/ui/scenarios/moves.ts";
 import { example } from "./helpers.ts";
+import { applyScenario, mergeScenario } from "../src/ui/scenarios/variant.ts";
+import { timelineEvents } from "../src/ui/milestones.ts";
 
 const variant = (plan: Plan, active: string[], moves: Record<string, number>) =>
   moveEvents(plan, mergeScenario(plan, active, [], "variante", "Variante", "household"), moves);

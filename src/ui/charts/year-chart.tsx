@@ -1,13 +1,13 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import type { Sign } from "../cards.ts";
 import { BLUE, INK, ORANGE, YELLOW } from "../colors.ts";
-import type { Milestone } from "../model.ts";
 import { Chevron, createWidth } from "../parts.tsx";
 import { Curve, Drawing } from "./chart.tsx";
 import { createGlide, type Frame } from "./glide.ts";
 import { createYearPicker } from "./pick.ts";
 import { areaPath, MARGIN_BOTTOM, MARGIN_LEFT, scalesOf, topOf, yearsOf, type ChartData } from "./scales.ts";
 import { Timeline, type MoveEvent } from "./timeline.tsx";
+import type { Milestone } from "../milestones.ts";
 
 /** Kept while the page is open, the same for all curves. */
 const [spreadShown, setSpreadShown] = createSignal(true);

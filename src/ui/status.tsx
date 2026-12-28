@@ -2,8 +2,9 @@ import { For } from "solid-js";
 import type { Metrics } from "../engine/index.ts";
 import type { Plan } from "../schema.ts";
 import { STATUS_LABELS } from "./labels.ts";
-import type { Change, Tone } from "./scenarios.ts";
-import { statusDetail, statusOf, type Status } from "./model.ts";
+import type { Change, Tone } from "./scenarios/compare.ts";
+import { statusOf, type Status } from "./model.ts";
+import { statusDetail } from "./wording.ts";
 
 const ICONS: Record<Status, string> = { lasts: "M3 8.5L6.5 12L13 4.5", tight: "M8 3V9M8 12V12.6", runsOut: "M4 4L12 12M12 4L4 12" };
 

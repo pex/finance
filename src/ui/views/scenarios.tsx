@@ -9,11 +9,14 @@ import { euro, pct, thousands } from "../format.ts";
 import { RULE_LABELS } from "../labels.ts";
 import type { ViewProps } from "../main.tsx";
 import * as M from "../model.ts";
-import { ageInYear, moveEvents, plannedYear, type Moves } from "../moves.ts";
+import { ageInYear, moveEvents, plannedYear, type Moves } from "../scenarios/moves.ts";
 import { SimulationFailed, Waiting } from "../parts.tsx";
-import { byTopic, compare, hasRule, type Odds, type Verdict } from "../scenarios.ts";
+import { byTopic, compare, hasRule, type Odds, type Verdict } from "../scenarios/compare.ts";
 import { baseSimulation, finishedSimulation, halfOf, roughPeak, simulateVariant } from "../simulation.ts";
 import { ChangeTag, StatusIcon, StatusLegend, StatusTag, ToneIcon } from "../status.tsx";
+import { applyScenario, mergeScenario, type Overrides, slug, toggleScenario } from "../scenarios/variant.ts";
+import { statusEvents, timelineEvents } from "../milestones.ts";
+import { earliestText, laterText, leanestText, reachPhrase, reachText, savingsOf } from "../wording.ts";
 
 interface Slider {
   key: string;
@@ -25,7 +28,7 @@ interface Slider {
   text: (value: number) => string;
   /** Read out instead of the name if that leaves something open. */
   fullName?: string;
-  overrides: (value: number) => M.Overrides;
+  overrides: (value: number) => Overrides;
   /** Only shown with a withdrawal rule. */
   ruleOnly?: boolean;
 }
@@ -93,14 +96,14 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
   // --- State ---------------------------------------------------------------------------
   const [choice, setChoice] = createSignal(NOTHING);
   const scenarioOf = ({ active, adjusted, rule, moves }: Choice, id = "variante", name = "Variante") =>
-    moveEvents(plan, M.mergeScenario(plan, active, [
+    moveEvents(plan, mergeScenario(plan, active, [
       ...(rule ? [{ target: "household.withdrawal.rule", value: rule }] : []),
       ...sliders.flatMap((s) => (s.key in adjusted ? s.overrides(adjusted[s.key]!) : [])),
     ], id, name, scope), moves);
   const isUnchanged = (c: Choice) => c.active.length === 0 && Object.keys(c.adjusted).length === 0 && c.rule === null && Object.keys(c.moves).length === 0;
 
   const same = createMemo(() => isUnchanged(choice()));
-  const variant = createMemo(() => M.applyScenario(plan, scenarioOf(choice())));
+  const variant = createMemo(() => applyScenario(plan, scenarioOf(choice())));
   const variantRule = () => variant().household.withdrawal.rule;
   const m = createMemo(() => M.metrics(variant(), view));
   const rows = createMemo(() => M.project(variant(), view));
@@ -115,8 +118,8 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
   /** The plan decides which payments are large enough, so that none disappears while it is moved. */
   const peak = Math.max(...base.map((r) => M.curveValue(r, child)));
   const events = createMemo(() => [
-    ...M.timelineEvents(variant(), who, rows().at(-1)!.year, peak).map((e) => ({ ...e, planned: e.id === undefined ? undefined : plannedYear(plan, choice().active, e.id) })),
-    ...(child ? [] : M.statusEvents(m())),
+    ...timelineEvents(variant(), who, rows().at(-1)!.year, peak).map((e) => ({ ...e, planned: e.id === undefined ? undefined : plannedYear(plan, choice().active, e.id) })),
+    ...(child ? [] : statusEvents(m())),
   ]);
 
   const move = (id: string, to: number) => {
@@ -179,7 +182,7 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
   const range = () => (isCurrent() ? half()?.find((p) => p.year === year()) : undefined);
   const earliest = createMemo(() => {
     const p = variant();
-    return whenResting(REST.earliest, () => new Map(M.adultsOf(p).map((a) => [a.id, M.earliestText(p, a)])));
+    return whenResting(REST.earliest, () => new Map(M.adultsOf(p).map((a) => [a.id, earliestText(p, a)])));
   }, { lazy: true });
   const safetyText = (s: Simulation) => `${M.outOf100(s)} von 100`;
   const leanText = (s: Simulation) => (s.leanest ? `${Math.round(s.leanest.median * 100)} %` : "–");
@@ -208,10 +211,10 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
   const description = () =>
     same() ? "Wie im Basisplan."
     : child ? `Dann sind es mit 18 etwa ${thousands(M.childAt18(variant(), who)?.value ?? 0)}.`
-    : `Dann reicht ${M.savingsOf(plan, who)}${M.reachPhrase(variant(), who, m())}.`;
+    : `Dann reicht ${savingsOf(plan, who)}${reachPhrase(variant(), who, m())}.`;
   const explanation = () =>
     child ? "In heutigen Euro."
-    : `${same() ? "" : `${M.laterText(m())} `}Im Basisplan reicht es${M.reachPhrase(plan, who, baseMetrics)}. ${same() ? M.laterText(baseMetrics) : ""}`.trim();
+    : `${same() ? "" : `${laterText(m())} `}Im Basisplan reicht es${reachPhrase(plan, who, baseMetrics)}. ${same() ? laterText(baseMetrics) : ""}`.trim();
   const value = (r: M.Row) => ({ year: r.year, value: M.curveValue(r, child) });
   const money = (n: number | null, f = euro) => (n === null ? "–" : f(n));
   /** What differs from the plan stands out, the rest steps back. */
@@ -261,7 +264,7 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
     e.preventDefault();
     const name = nameInput.value.trim();
     dialog.close();
-    const scenario = scenarioOf(choice(), M.slug(name, plan.scenarios.map((s) => s.id)), name);
+    const scenario = scenarioOf(choice(), slug(name, plan.scenarios.map((s) => s.id)), name);
     const next = planSchema.parse({ ...plan, scenarios: [...plan.scenarios, scenario] });
     downloadPlan(next, scenario.id);
     replacePlan(next);
@@ -282,8 +285,8 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
                     <For each={group.scenarios}>
                       {(s) => (
                         <button class="preset" aria-pressed={choice().active.includes(s.id) ? "true" : "false"}
-                          onClick={() => setChoice((c) => ({ ...NOTHING, active: M.toggleScenario(plan, c.active, s.id) }))}>
-                          <span>{s.name}</span>{outcome(M.applyScenario(plan, s))}
+                          onClick={() => setChoice((c) => ({ ...NOTHING, active: toggleScenario(plan, c.active, s.id) }))}>
+                          <span>{s.name}</span>{outcome(applyScenario(plan, s))}
                         </button>
                       )}
                     </For>
@@ -370,10 +373,10 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
                 <Line name="Vermögen bei Rentenbeginn" base={money(baseMetrics.assetsAtRetirement, thousands)} variant={money(m().assetsAtRetirement, thousands)} />
                 <Line name="Monatlich aus Erspartem" detail="im ersten vollen Rentenjahr" base={money(M.fromSavings(baseMetrics))} variant={money(M.fromSavings(m()))} />
                 <Line name="Trägt es durch die Rente?" base={M.statusOf(baseMetrics)} variant={M.statusOf(m())} status={[M.statusOf(baseMetrics), M.statusOf(m())]} />
-                <Line name="Das Ersparte reicht" base={M.reachText(plan, who, baseMetrics)} variant={M.reachText(variant(), who, m())} />
-                <Line name="Gedeckte Ausgaben" detail="im knappsten Rentenjahr" base={M.leanestText(baseMetrics)} variant={M.leanestText(m())} />
+                <Line name="Das Ersparte reicht" base={reachText(plan, who, baseMetrics)} variant={reachText(variant(), who, m())} />
+                <Line name="Gedeckte Ausgaben" detail="im knappsten Rentenjahr" base={leanestText(baseMetrics)} variant={leanestText(m())} />
                 <For each={adults.filter((a) => who === "all" || a.id === who)}>
-                  {(a) => <LaterLine name={`Rente ${a.name} frühestens`} read={() => [M.earliestText(plan, a), earliest().get(a.id)!]} />}
+                  {(a) => <LaterLine name={`Rente ${a.name} frühestens`} read={() => [earliestText(plan, a), earliest().get(a.id)!]} />}
                 </For>
                 <LaterLine name="Reicht in der Simulation" read={() => [safetyText(planSimulation()), safetyText(simulation())]} />
                 <Show when={hasRule(plan, variant())}>

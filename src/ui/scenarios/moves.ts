@@ -1,5 +1,5 @@
-import { monthAfterAge, resolveMoment } from "../engine/time.ts";
-import type { Person, Plan, PlanEvent, Scenario } from "../schema.ts";
+import { monthAfterAge, resolveMoment } from "../../engine/time.ts";
+import type { Person, Plan, PlanEvent, Scenario } from "../../schema.ts";
 
 /** The year in which each event starts, after the user has moved it. */
 export type Moves = Record<string, number>;
