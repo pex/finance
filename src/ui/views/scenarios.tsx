@@ -1,5 +1,7 @@
-import { createMemo, createSignal, For, Show, untrack } from "solid-js";
-import type { Plan } from "../../schema.ts";
+import { createMemo, createSignal, For, onSettled, Show, untrack } from "solid-js";
+import type { Plan, Scenario } from "../../schema.ts";
+import { adopt } from "../input/edit.ts";
+import { IdeaBox } from "../input/idea-box.tsx";
 import { yearSign, yearTitle } from "../cards.ts";
 import { SpreadSwitch, spreadShown, YearChart } from "../charts/year-chart.tsx";
 import { HALF, VARIANT_HALF } from "../colors.ts";
@@ -9,7 +11,7 @@ import type { ViewProps } from "../main.tsx";
 import { statusEvents, timelineEvents } from "../milestones.ts";
 import * as M from "../model.ts";
 import { Waiting } from "../parts.tsx";
-import { hasRealReturn, isUnchanged, NOTHING, reachableYear, scenarioOf, slidersOf, withMove } from "../scenarios/choice.ts";
+import { hasRealReturn, isUnchanged, NOTHING, reachableYear, scenarioOf, slidersOf, withMove, type Choice } from "../scenarios/choice.ts";
 import { byTopic, compare, type Odds, type Outcome } from "../scenarios/compare.ts";
 import { Controls } from "../scenarios/controls.tsx";
 import { plannedYear } from "../scenarios/moves.ts";
@@ -22,7 +24,12 @@ import { finishedSimulation, halfOf, roughPeak } from "../simulation.ts";
 import { StatusIcon, StatusLegend } from "../status.tsx";
 import { reachPhrase, savingsOf } from "../wording.ts";
 
-export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewProps) {
+/** The choice to start with when a new idea opens the view again. */
+const [upcoming, setUpcoming] = createSignal<Choice | null>(null);
+/** The plan before the last variant went into it. */
+const [adopted, setAdopted] = createSignal<Plan | null>(null);
+
+export function Scenarios({ plan, who, picked, setPicked, replacePlan, saved }: ViewProps) {
   const child = M.isChild(plan, who);
   const view = M.viewOf(who);
   const calculate = (p: Plan): Outcome => ({ plan: p, metrics: M.metrics(p, view), rows: M.project(p, view) });
@@ -31,7 +38,14 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
   const presets = plan.scenarios.filter((s) => who === "all" || s.scope === "household" || s.scope === who);
   const sliders = slidersOf(plan, child);
 
-  const [choice, setChoice] = createSignal(NOTHING);
+  const [choice, setChoice] = createSignal(untrack(upcoming) ?? NOTHING);
+  onSettled(() => { setUpcoming(null); });
+  /** Entries that the variant would change in the plan. */
+  const adoptVariant = () => { setAdopted(plan); replacePlan(adopt(plan, variant())); };
+  const undoAdopted = () => { const old = adopted(); setAdopted(null); if (old) replacePlan(old); };
+  const own = new Set(plan.scenarios.map((s) => s.id).filter((id) => !saved().scenarios.some((s) => s.id === id)));
+  const addIdea = (next: Plan, id: string) => { setAdopted(null); setUpcoming({ ...choice(), active: toggleScenario(next, choice().active, id) }); replacePlan(next); };
+  const removeIdea = (id: string) => { setUpcoming({ ...choice(), active: choice().active.filter((x) => x !== id) }); replacePlan({ ...plan, scenarios: plan.scenarios.filter((s) => s.id !== id) }); };
   const same = createMemo(() => isUnchanged(choice()));
   const variant = createMemo(() => applyScenario(plan, scenarioOf(plan, sliders, choice(), scope)));
   const outcome = createMemo(() => calculate(variant()));
@@ -87,25 +101,33 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
     return <span class="outcome">{status === "runsOut" ? `bis ${result.lastsUntil}` : status === "tight" && `ab ${result.tightFrom}`}<StatusIcon status={status} /></span>;
   };
 
+  const Preset = ({ scenario: s }: { scenario: Scenario }) => (
+    <button class="preset" aria-pressed={choice().active.includes(s.id) ? "true" : "false"}
+      onClick={() => { setAdopted(null); setChoice((c) => ({ ...NOTHING, active: toggleScenario(plan, c.active, s.id) })); }}>
+      <span>{s.name}</span>{templateResult(applyScenario(plan, s))}
+    </button>
+  );
+
   return (
     <>
       <section class="hero workbench" aria-label="Szenarien">
         <div class="choices">
           <h1>Was wäre, wenn …</h1>
-          <p class="soft">Gerechnet {who === "all" ? "für den ganzen Haushalt" : `nur für ${M.personName(plan, who)}`}. Vorlagen lassen sich kombinieren{child ? "" : ", Ereignisse unter der Kurve verschieben"}.</p>
+          {!child && <IdeaBox plan={plan} add={addIdea} />}
           <div class="topics">
-            <For each={byTopic(plan, presets)}>
+            {own.size > 0 && (
+              <div role="group" aria-label="Eigene">
+                <h2>Eigene</h2>
+                <div class="presets"><For each={presets.filter((s) => own.has(s.id))}>{(s) => <><Preset scenario={s} /><button class="jump small remove" onClick={() => removeIdea(s.id)} aria-label={`${s.name} entfernen`}>Entfernen</button></>}</For></div>
+              </div>
+            )}
+            <For each={byTopic(plan, presets.filter((s) => !own.has(s.id)))}>
               {(group) => (
                 <div role="group" aria-label={group.topic}>
                   <h2>{group.topic}</h2>
                   <div class="presets">
                     <For each={group.scenarios}>
-                      {(s) => (
-                        <button class="preset" aria-pressed={choice().active.includes(s.id) ? "true" : "false"}
-                          onClick={() => setChoice((c) => ({ ...NOTHING, active: toggleScenario(plan, c.active, s.id) }))}>
-                          <span>{s.name}</span>{templateResult(applyScenario(plan, s))}
-                        </button>
-                      )}
+                      {(s) => <Preset scenario={s} />}
                     </For>
                   </div>
                 </div>
@@ -131,8 +153,9 @@ export function Scenarios({ plan, who, picked, setPicked, replacePlan }: ViewPro
           <section class="card compare" aria-labelledby="adjust-title">
             <div class="adjust-head">
               <h2 class="strong" id="adjust-title">Selbst anpassen</h2>
-              <Show when={!same()}>
+              <Show when={!same()} fallback={<Show when={adopted()}><p class="adopted" role="status">Im Plan übernommen. <button class="jump" onClick={undoAdopted}>Zurücknehmen</button></p></Show>}>
                 <button class="button" onClick={() => setChoice(NOTHING)}>Zurücksetzen</button>
+                {!child && <button class="button primary" onClick={adoptVariant}>In den Plan übernehmen</button>}
                 <SaveButton plan={plan} scenario={(id, name) => scenarioOf(plan, sliders, choice(), scope, id, name)} onSaved={replacePlan} />
               </Show>
             </div>

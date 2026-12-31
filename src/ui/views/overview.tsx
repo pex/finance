@@ -9,6 +9,7 @@ import { Sankey } from "../charts/sankey.tsx";
 import { isCut, type Band } from "../charts/scales.ts";
 import { SpreadSwitch, spreadShown, YearChart } from "../charts/year-chart.tsx";
 import { HALF, HALF_ON_BLUE, MOST, MOST_ON_BLUE } from "../colors.ts";
+import { gaps } from "../input/edit.ts";
 import { moneyFlows } from "../flows.ts";
 import { euro, pct, thousands } from "../format.ts";
 import type { ViewProps } from "../main.tsx";
@@ -119,6 +120,8 @@ export function Overview({ plan, who, setWho, picked, setPicked, earlier, setEar
     ? [{ name: "Depot", of: value }]
     : [{ name: "Einnahmen", of: M.incomeOf }, { name: "Entnahme", of: (r) => r.withdrawals }, { name: "Verfügbar", of: value }];
 
+  const open = child ? [] : gaps(plan, who);
+
   return (
     <>
       <section class="hero overview" aria-label="Vermögen über die Zeit">
@@ -129,6 +132,7 @@ export function Overview({ plan, who, setWho, picked, setPicked, earlier, setEar
               <For each={keyFigures(plan, who, result)}>{(f) => <div><dt>{f.name}</dt><dd>{f.value}<span>{f.detail}</span></dd></div>}</For>
               <div><dt>In Simulationen</dt><dd><Waiting fallback="…" failed="–">{M.outOf100(simulation())} von 100</Waiting><span>reichen bis zum Ende</span></dd></div>
             </dl>
+            {open.length > 0 && <p class="open-line"><span class="tag">{open.length} geschätzt</span> Am meisten ändert: {open[0]!.name}. <a href="#annahmen">Jetzt klären</a></p>}
             <p class="soft small">„Frühestens“ heißt: Das Ersparte {M.adultsOf(plan).length > 1 ? "des Haushalts reicht bis zum Ende, und die andere Person bleibt beim Plan" : "reicht bis zum Ende"}. <a href="#szenarien">Szenarien vergleichen</a></p>
           </>
         )}

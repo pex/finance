@@ -4,6 +4,7 @@ import { resolveMoment } from "../engine/time.ts";
 import { EXPENSE_CATEGORIES, VOLATILITY_ASSUMPTIONS, type Moment, type Plan, type Position, type Shares } from "../schema.ts";
 import { day, euro, month, pct } from "./format.ts";
 import { assumptionLabel, CATEGORY_LABELS, CORRELATION_SOURCE, PERSISTENCE_SOURCE, RULE_LABELS, TAX_RELIEF_LABELS, VOLATILITY_SOURCES } from "./labels.ts";
+import { PART_TIME } from "./input/ideas.ts";
 import * as M from "./model.ts";
 import { retirementText } from "./wording.ts";
 
@@ -132,7 +133,8 @@ export function categories(plan: Plan, who: string): Category[] {
   const isVolatility = (id: string) => (VOLATILITY_ASSUMPTIONS as readonly string[]).includes(id);
 
   // --- Income and expenses --------------------------------------------------------------
-  const cashflows = plan.cashflows.filter((c) => c.concerns === who || concerns(c.split ?? fallback));
+  // A salary of zero only waits for its scenario, see input/ideas.ts.
+  const cashflows = plan.cashflows.filter((c) => !(c.monthlyAmount === 0 && c.id.includes(PART_TIME))).filter((c) => c.concerns === who || concerns(c.split ?? fallback));
   const cashflowLine = (c: (typeof cashflows)[number]) =>
     line(
       c.name,

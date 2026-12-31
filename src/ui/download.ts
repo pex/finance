@@ -7,6 +7,8 @@ export function today(now = new Date()): string {
 
 /** Hands the plan over as a new file. The name says when and why it was saved. */
 export function downloadPlan(plan: Plan, reason: string): void {
+  // Draft: the viewer allows no downloads.
+  if (import.meta.env.MODE === "draft") return;
   const url = URL.createObjectURL(new Blob([formatPlan(plan)], { type: "application/json" }));
   Object.assign(document.createElement("a"), { href: url, download: `plan-${today()}-${reason}.json` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);

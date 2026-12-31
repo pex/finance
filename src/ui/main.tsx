@@ -3,6 +3,9 @@ import "./style.css";
 import { createMemo, createSignal, flush, For, Show } from "solid-js";
 import { render } from "@solidjs/web";
 import type { Plan } from "../schema.ts";
+import exampleText from "../../examples/plan.json?raw";
+import { draftPlan } from "./input/draft-plan.ts";
+import { parsePlan } from "./plan-file.ts";
 import { personName } from "./model.ts";
 import { Chevron } from "./parts.tsx";
 import { refreshRemembered } from "./storage.ts";
@@ -36,10 +39,18 @@ export interface ViewProps {
   setEarlier: (plan: Plan | null) => void;
   /** Replaces the plan, e.g. after saving a scenario. */
   replacePlan: (plan: Plan) => void;
+  /** The plan as it is in the file, to show what has changed since. */
+  saved: () => Plan;
+  markSaved: () => void;
 }
 
+// Draft: opens the example at once.
+const example = parsePlan(exampleText);
+const DRAFT: PlanFile | null = "plan" in example ? { plan: draftPlan(example.plan), name: "Beispielplan" } : null;
+
 function App() {
-  const [file, setFile] = createSignal<PlanFile | null>(null);
+  const [file, setFile] = createSignal<PlanFile | null>(DRAFT);
+  const [saved, setSaved] = createSignal<Plan | null>(DRAFT && DRAFT.plan);
   const [who, setWho] = createSignal("all");
   const [picked, setPicked] = createSignal<number | null>(null);
   const [earlier, setEarlier] = createSignal<Plan | null>(null);
@@ -58,6 +69,7 @@ function App() {
 
   const open = (next: PlanFile) => {
     setFile(next);
+    setSaved(next.plan);
     setWho("all");
     setPicked(null);
     setEarlier(null);
@@ -71,7 +83,7 @@ function App() {
         const view = createMemo(() => {
           const [View, person] = [tab()?.View, who()];
           return View && (
-            <View plan={plan} who={person} picked={picked} setPicked={setPicked} earlier={earlier} setEarlier={setEarlier}
+            <View plan={plan} who={person} picked={picked} setPicked={setPicked} saved={() => saved() ?? plan} markSaved={() => setSaved(plan)} earlier={earlier} setEarlier={setEarlier}
               setWho={(next) => { setWho(next); select.focus(); }}
               replacePlan={(next) => { setFile({ plan: next, name }); void refreshRemembered({ name, text: JSON.stringify(next) }); }} />
           );
@@ -80,7 +92,7 @@ function App() {
           <>
             <header class="top">
               <div class="brand">
-                <a href="#start">Finanzplan</a>
+                <a href="#uebersicht">Finanzplan</a>
                 <label class="who">
                   <span aria-hidden="true">{who() === "all" ? "für den Haushalt" : `für ${personName(plan, who())}`}</span>
                   <Chevron size={16} strokeWidth={2.2} />
@@ -94,7 +106,7 @@ function App() {
                 <For each={TABS}>{(t) => <a href={t.hash} aria-current={t === marked() ? "page" : undefined} onClick={(e) => { if (!e.ctrlKey && !e.metaKey && !e.shiftKey) setMarked(t); }}>{t.name}</a>}</For>
               </nav>
             </header>
-            <main>{view()}</main>
+            <main>{view()}<p class="muted small draft-note"><span class="tag">Entwurf</span> Kim, Robin und alle Beträge sind erfunden. Unterlagen und Sätze liest noch kein Modell, das ist vorgespielt.</p></main>
           </>
         );
       }}
@@ -102,5 +114,5 @@ function App() {
   );
 }
 
-if (TABS.some((t) => t.hash === location.hash.split("/")[0])) history.replaceState(null, "", "#start");
+if (!TABS.some((t) => t.hash === location.hash.split("/")[0])) history.replaceState(null, "", "#uebersicht");
 render(() => <App />, document.getElementById("app")!);

@@ -17,7 +17,7 @@ export function SaveButton(props: { plan: Plan; scenario: (id: string, name: str
   };
   return (
     <>
-      <button class="button primary" onClick={() => dialog.showModal()}>Speichern</button>
+      <button class="button" onClick={() => dialog.showModal()}>Merken</button>
       <dialog ref={dialog} aria-labelledby="save-title">
         <form onSubmit={save}>
           <h2 class="strong" id="save-title">Szenario speichern</h2>

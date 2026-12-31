@@ -30,7 +30,7 @@ export default defineConfig({
       // Build only: the dev server needs a connection to the browser.
       name: "csp",
       apply: "build",
-      transformIndexHtml: () => [
+      transformIndexHtml: () => process.env.DRAFT ? [] : [
         { tag: "meta", attrs: { "http-equiv": "Content-Security-Policy", content: CSP }, injectTo: "head-prepend" },
       ],
     },
